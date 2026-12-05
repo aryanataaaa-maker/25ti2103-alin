@@ -195,6 +195,24 @@ impl GameEngine {
         let face_y = ty + 7 + (self.trainer_dir.y * 4.0) as i32;
         self.draw_rect(face_x, face_y, 2, 2, [255, 235, 120, 255]);
 
+        // Opsi 4 - Visualisasi Vektor: arah hadap = normalize(trainer_dir) * 20
+        let face_vec = self.trainer_dir.normalize().scale(20.0);
+        let face_color = if self.spotted {
+            [255, 80, 80, 255]
+        } else {
+            [255, 235, 120, 255]
+        };
+        for i in 0..=10 {
+            let f = i as f32 / 10.0;
+            self.draw_rect(
+                tx + 8 + (face_vec.x * f) as i32,
+                ty + 8 + (face_vec.y * f) as i32,
+                2,
+                2,
+                face_color,
+            );
+        }
+
         if self.spotted {
             self.draw_rect(tx + 6, ty - 12, 4, 8, [255, 50, 50, 255]);
             self.draw_rect(tx + 6, ty - 2, 4, 2, [255, 50, 50, 255]);
@@ -206,5 +224,20 @@ impl GameEngine {
             12,
             [225, 55, 55, 255],
         );
+
+        // Opsi 4 - Visualisasi Vektor: arah kecepatan = player_vel * 12
+        if self.player_vel.norm() > 1e-6 {
+            let vel_vec = self.player_vel.scale(12.0);
+            for i in 0..=10 {
+                let f = i as f32 / 10.0;
+                self.draw_rect(
+                    self.player_pos.x as i32 + 8 + (vel_vec.x * f) as i32,
+                    self.player_pos.y as i32 + 8 + (vel_vec.y * f) as i32,
+                    2,
+                    2,
+                    [255, 255, 255, 255],
+                );
+            }
+        }
     }
 }
