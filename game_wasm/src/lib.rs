@@ -11,7 +11,9 @@ const BTN_DOWN: u8 = 1 << 1;
 const BTN_LEFT: u8 = 1 << 2;
 const BTN_RIGHT: u8 = 1 << 3;
 
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es
+const WIND_FORCE: Vec2 = Vec2 { x: 0.8, y: 0.0 };
+
+// 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Wind Zone / Arus Sungai
 const MAP: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
@@ -21,7 +23,7 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
@@ -102,6 +104,9 @@ impl GameEngine {
                 let target = input.normalize().scale(1.6);
                 self.player_vel = self.player_vel.add(target.sub(self.player_vel).scale(0.1));
             }
+        } else if tile == 3 {
+            // Wind Zone / Arus Sungai: penjumlahan vektor kecepatan input dan gaya dorong w
+            self.player_vel = input.normalize().scale(1.5).add(WIND_FORCE);
         } else {
             self.player_vel = input.normalize().scale(1.5);
         }
@@ -148,14 +153,41 @@ impl GameEngine {
             || self.is_solid(max_x, max_y)
     }
 
+    fn draw_pixel(&mut self, x: i32, y: i32, rgba: [u8; 4]) {
+        if x >= 0 && x < WIDTH as i32 && y >= 0 && y < HEIGHT as i32 {
+            let idx = ((y as usize) * WIDTH + (x as usize)) * 4;
+            self.buffer[idx..idx + 4].copy_from_slice(&rgba);
+        }
+    }
+
+    fn draw_line(&mut self, x0: i32, y0: i32, x1: i32, y1: i32, rgba: [u8; 4]) {
+        let dx = (x1 - x0).abs();
+        let sx = if x0 < x1 { 1 } else { -1 };
+        let dy = -(y1 - y0).abs();
+        let sy = if y0 < y1 { 1 } else { -1 };
+        let mut err = dx + dy;
+        let (mut x, mut y) = (x0, y0);
+        loop {
+            self.draw_pixel(x, y, rgba);
+            if x == x1 && y == y1 {
+                break;
+            }
+            let e2 = 2 * err;
+            if e2 >= dy {
+                err += dy;
+                x += sx;
+            }
+            if e2 <= dx {
+                err += dx;
+                y += sy;
+            }
+        }
+    }
+
     fn draw_rect(&mut self, x: i32, y: i32, w: i32, h: i32, rgba: [u8; 4]) {
         for dy in 0..h {
             for dx in 0..w {
-                let (px, py) = (x + dx, y + dy);
-                if px >= 0 && px < WIDTH as i32 && py >= 0 && py < HEIGHT as i32 {
-                    let idx = ((py as usize) * WIDTH + (px as usize)) * 4;
-                    self.buffer[idx..idx + 4].copy_from_slice(&rgba);
-                }
+                self.draw_pixel(x + dx, y + dy, rgba);
             }
         }
     }
@@ -163,16 +195,41 @@ impl GameEngine {
     fn render(&mut self) {
         for ty in 0..10 {
             for tx in 0..15 {
-                let c = match MAP[ty][tx] {
+                let tile = MAP[ty][tx];
+                let c = match tile {
                     1 => [45, 90, 55, 255],
                     2 => [165, 225, 250, 255],
+                    3 => [55, 165, 220, 255],
                     _ => [130, 200, 100, 255],
                 };
-                self.draw_rect(tx as i32 * 16, ty as i32 * 16, 16, 16, c);
+                let (px, py) = (tx as i32 * 16, ty as i32 * 16);
+                self.draw_rect(px, py, 16, 16, c);
+                if tile == 3 {
+                    // Garis arus penunjuk arah gaya dorong w = (0.8, 0.0)
+                    let flow = [195, 245, 255, 255];
+                    self.draw_line(px + 3, py + 5, px + 12, py + 5, flow);
+                    self.draw_line(px + 10, py + 3, px + 12, py + 5, flow);
+                    self.draw_line(px + 10, py + 7, px + 12, py + 5, flow);
+                    self.draw_line(px + 4, py + 11, px + 13, py + 11, flow);
+                }
             }
         }
         let (tx, ty) = (self.trainer_pos.x as i32, self.trainer_pos.y as i32);
         self.draw_rect(tx + 2, ty + 2, 12, 12, [40, 80, 220, 255]);
+        // Visualisasi vektor arah hadap Trainer pada framebuffer
+        let t_dir = self.trainer_dir.normalize().scale(24.0);
+        let dir_color = if self.spotted {
+            [255, 80, 80, 255]
+        } else {
+            [255, 235, 120, 255]
+        };
+        self.draw_line(
+            tx + 8,
+            ty + 8,
+            tx + 8 + t_dir.x.round() as i32,
+            ty + 8 + t_dir.y.round() as i32,
+            dir_color,
+        );
         // Indikator arah hadap Trainer
         let face_x = tx + 7 + (self.trainer_dir.x * 4.0) as i32;
         let face_y = ty + 7 + (self.trainer_dir.y * 4.0) as i32;
@@ -182,12 +239,18 @@ impl GameEngine {
             self.draw_rect(tx + 6, ty - 12, 4, 8, [255, 50, 50, 255]);
             self.draw_rect(tx + 6, ty - 2, 4, 2, [255, 50, 50, 255]);
         }
-        self.draw_rect(
-            self.player_pos.x as i32 + 2,
-            self.player_pos.y as i32 + 2,
-            12,
-            12,
-            [225, 55, 55, 255],
-        );
+        let (px, py) = (self.player_pos.x as i32, self.player_pos.y as i32);
+        self.draw_rect(px + 2, py + 2, 12, 12, [225, 55, 55, 255]);
+        // Visualisasi vektor kecepatan pemain (termasuk resultan u + w di Wind Zone)
+        if self.player_vel.norm() > 1e-6 {
+            let vel_vis = self.player_vel.scale(12.0);
+            self.draw_line(
+                px + 8,
+                py + 8,
+                px + 8 + vel_vis.x.round() as i32,
+                py + 8 + vel_vis.y.round() as i32,
+                [255, 255, 255, 255],
+            );
+        }
     }
 }
