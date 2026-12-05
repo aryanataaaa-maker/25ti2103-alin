@@ -25,18 +25,23 @@ impl Vec2 {
     }
 
     /// TUGAS 1 (Bab 3.2): Hitung hasil kali titik `u . v`.
-    pub fn dot(self, _other: Vec2) -> f32 {
-        todo!("Implementasikan u.x * v.x + u.y * v.y")
+    pub fn dot(self, other: Vec2) -> f32 {
+        self.x * other.x + self.y * other.y
     }
 
     /// TUGAS 2 (Bab 3.2): Hitung norma Euclidean (panjang vektor) `||v||`.
     pub fn norm(self) -> f32 {
-        todo!("Implementasikan sqrt(v . v)")
+        self.dot(self).sqrt()
     }
 
     /// TUGAS 3 (Bab 3.2): Normalisasi vektor (kembalikan `(0, 0)` jika normanya kurang dari `1e-6`).
     pub fn normalize(self) -> Vec2 {
-        todo!("Implementasikan v / ||v||")
+        let len = self.norm();
+        if len < 1e-6 {
+            Vec2::new(0.0, 0.0)
+        } else {
+            Vec2::new(self.x / len, self.y / len)
+        }
     }
 
     /// TUGAS 4 (Bab 3.3): Proyeksikan vektor `u` (`self`) secara ortogonal pada vektor `a`.
