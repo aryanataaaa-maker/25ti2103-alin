@@ -24,6 +24,7 @@
     #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
     #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
     #save-msg { color: #9ece6a; font-size: 12px; }
+    #spotted-stat { color: #f7768e; font-size: 12px; white-space: nowrap; }
   </style>
 </head>
 <body>
@@ -40,6 +41,7 @@
   <div class="topbar">
     <span id="status">Belum login</span>
     <div class="topbar-right">
+      <span id="spotted-stat">👁 0</span>
       <span id="save-msg"></span>
       <button id="btn-save" disabled>💾 Simpan ke SQLite</button>
     </div>
@@ -63,6 +65,7 @@
     const statusEl = document.getElementById('status');
     const hudEl = document.getElementById('hud');
     const saveMsgEl = document.getElementById('save-msg');
+    const spottedStatEl = document.getElementById('spotted-stat');
     const loginBtn = document.getElementById('btn-go');
     const saveBtn = document.getElementById('btn-save');
     const unameInput = document.getElementById('uname');
@@ -71,6 +74,8 @@
     let engine = null;
     let animId = null;
     let mask = 0;
+    let spottedCount = 0;
+    let wasSpotted = false;
 
     const keys = {
       ArrowUp: 1, KeyW: 1,
@@ -140,6 +145,9 @@
         const wasm = await wasmMod.default();
         engine = new wasmMod.GameEngine(data.pos_x, data.pos_y);
         const userId = data.user_id;
+        spottedCount = data.spotted_count ?? 0;
+        wasSpotted = engine.is_spotted();
+        spottedStatEl.textContent = `👁 ${spottedCount}`;
         upassInput.value = '';
         saveMsgEl.textContent = '';
 
@@ -153,12 +161,20 @@
           try {
             engine.set_input(mask);
             engine.update();
+            // Statistik Bab 3: hitung setiap kali tanda '!' Trainer baru muncul
+            // (transisi false -> true), bukan setiap frame saat masih terdeteksi.
+            const spotted = engine.is_spotted();
+            if (spotted && !wasSpotted) {
+              spottedCount += 1;
+              spottedStatEl.textContent = `👁 ${spottedCount}`;
+            }
+            wasSpotted = spotted;
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
             statusEl.textContent = `ID pengguna: ${userId} | Posisi: ${posText}`;
-            hudEl.style.color = engine.is_spotted() ? '#f7768e' : '#a9b1d6';
-            hudEl.textContent = engine.is_spotted()
+            hudEl.style.color = spotted ? '#f7768e' : '#a9b1d6';
+            hudEl.textContent = spotted
               ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
               : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3)';
             animId = requestAnimationFrame(loop);
@@ -190,12 +206,16 @@
           body: JSON.stringify({
             pos_x: engine.get_pos_x(),
             pos_y: engine.get_pos_y(),
+            spotted_count: spottedCount,
           }),
         });
         if (resp.status === 401) {
           cancelAnimationFrame(animId);
           engine = null;
           mask = 0;
+          spottedCount = 0;
+          wasSpotted = false;
+          spottedStatEl.textContent = '👁 0';
           loginBox.style.display = '';
           statusEl.textContent = 'Belum login';
           saveMsgEl.textContent = '';
