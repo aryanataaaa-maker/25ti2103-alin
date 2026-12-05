@@ -146,7 +146,9 @@
         engine = new wasmMod.GameEngine(data.pos_x, data.pos_y);
         const userId = data.user_id;
         spottedCount = data.spotted_count ?? 0;
-        wasSpotted = engine.is_spotted();
+        // Anggap sudah "terlihat" saat login agar posisi tersimpan yang masih
+        // berada dalam jangkauan Trainer tidak dihitung sebagai deteksi baru.
+        wasSpotted = true;
         spottedStatEl.textContent = `👁 ${spottedCount}`;
         upassInput.value = '';
         saveMsgEl.textContent = '';
