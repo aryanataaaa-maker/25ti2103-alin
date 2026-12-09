@@ -5,7 +5,10 @@ pub struct Level {
     pub id: &'static str,
     pub columns: usize,
     pub rows: usize,
+    // Dipakai engine saat perpindahan level diintegrasikan.
+    #[allow(dead_code)]
     pub spawn_x: f32,
+    #[allow(dead_code)]
     pub spawn_y: f32,
 }
 

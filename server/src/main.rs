@@ -22,6 +22,13 @@ use std::{
 use tokio::sync::Semaphore;
 use tower_http::services::ServeDir;
 
+#[path = "../../game_wasm/src/vector_items.rs"]
+mod vector_items;
+#[path = "../../game_wasm/src/world.rs"]
+mod world;
+use vector_items::VECTOR_ITEMS;
+use world::DEFAULT_LEVEL_ID;
+
 const SESSION_COOKIE: &str = "vector_valley_session";
 const SESSION_TTL: Duration = Duration::from_secs(8 * 60 * 60);
 
@@ -49,7 +56,10 @@ struct AuthRes {
     user_id: i64,
     pos_x: f32,
     pos_y: f32,
+    map_id: String,
     spotted_count: i64,
+    bridge_open: bool,
+    vector_ids: Vec<u8>,
 }
 
 #[derive(Serialize)]
@@ -62,7 +72,13 @@ struct SaveReq {
     pos_x: f32,
     pos_y: f32,
     #[serde(default)]
+    map_id: Option<String>,
+    #[serde(default)]
     spotted_count: i64,
+    #[serde(default)]
+    bridge_open: bool,
+    #[serde(default)]
+    vector_ids: Vec<u8>,
 }
 
 fn api_error(status: StatusCode, message: &str) -> ApiError {
@@ -302,18 +318,38 @@ fn authenticate(db: &Mutex<Connection>, req: AuthReq) -> Result<AuthRes, ApiErro
         [user_id],
     )
     .map_err(internal_error)?;
-    let (pos_x, pos_y, spotted_count) = conn
+    let (pos_x, pos_y, map_id, spotted_count, bridge_open) = conn
         .query_row(
-            "SELECT pos_x, pos_y, spotted_count FROM player_saves WHERE user_id = ?1",
+            "SELECT pos_x, pos_y, map_id, spotted_count, bridge_open
+             FROM player_saves WHERE user_id = ?1",
             [user_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                ))
+            },
         )
+        .map_err(internal_error)?;
+    let mut stmt = conn
+        .prepare("SELECT item_id FROM player_vectors WHERE user_id = ?1 ORDER BY item_id")
+        .map_err(internal_error)?;
+    let vector_ids = stmt
+        .query_map([user_id], |row| row.get(0))
+        .map_err(internal_error)?
+        .collect::<rusqlite::Result<Vec<u8>>>()
         .map_err(internal_error)?;
     Ok(AuthRes {
         user_id,
         pos_x,
         pos_y,
+        map_id,
         spotted_count,
+        bridge_open,
+        vector_ids,
     })
 }
 
@@ -391,17 +427,60 @@ async fn save_progress(
                 )
             })?
     };
-    let conn = lock(&state.db)?;
-    let affected = conn.execute(
-        "UPDATE player_saves SET pos_x = ?1, pos_y = ?2, spotted_count = ?3, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?4",
-        params![req.pos_x, req.pos_y, req.spotted_count.max(0), user_id],
-    ).map_err(internal_error)?;
+    let map_id = req.map_id.as_deref().unwrap_or(DEFAULT_LEVEL_ID);
+    let level = world::level(map_id)
+        .ok_or_else(|| api_error(StatusCode::BAD_REQUEST, "Lantai tidak dikenal."))?;
+    if !level.contains(req.pos_x, req.pos_y) {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Posisi di luar batas lantai.",
+        ));
+    }
+    if req
+        .vector_ids
+        .iter()
+        .any(|&id| usize::from(id) >= VECTOR_ITEMS.len())
+    {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "ID item vektor tidak dikenal.",
+        ));
+    }
+    let mut conn = lock(&state.db)?;
+    let tx = conn.transaction().map_err(internal_error)?;
+    let affected = tx
+        .execute(
+            "UPDATE player_saves
+             SET pos_x = ?1, pos_y = ?2, map_id = ?3, spotted_count = ?4,
+                 bridge_open = MAX(bridge_open, ?5), updated_at = CURRENT_TIMESTAMP
+             WHERE user_id = ?6",
+            params![
+                req.pos_x,
+                req.pos_y,
+                map_id,
+                req.spotted_count.max(0),
+                req.bridge_open,
+                user_id
+            ],
+        )
+        .map_err(internal_error)?;
     if affected == 0 {
         return Err(api_error(
             StatusCode::NOT_FOUND,
             "Progres tersimpan untuk akun ini tidak ditemukan.",
         ));
     }
+    for id in req.vector_ids {
+        let (label, x, y) = VECTOR_ITEMS[usize::from(id)];
+        tx.execute(
+            "INSERT INTO player_vectors (user_id, item_id, label, x, y)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (user_id, item_id) DO NOTHING",
+            params![user_id, id, label, x, y],
+        )
+        .map_err(internal_error)?;
+    }
+    tx.commit().map_err(internal_error)?;
     Ok("OK")
 }
 
