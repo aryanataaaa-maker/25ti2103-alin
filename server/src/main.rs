@@ -122,22 +122,93 @@ fn migrate_passwords(conn: &mut Connection) -> Result<(), Box<dyn std::error::Er
     Ok(())
 }
 
-/// Menambahkan kolom statistik baru secara idempoten.
-/// SQLite menghasilkan error `duplicate column name` jika ALTER TABLE dijalankan
-/// dua kali, jadi keberadaan kolom dicek lebih dulu lewat pragma_table_info
-/// (pola yang sama dengan migrate_passwords).
-fn migrate_stats(conn: &mut Connection) -> Result<(), Box<dyn std::error::Error>> {
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let exists = tx.query_row(
-        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('player_saves') WHERE name = 'spotted_count')",
-        [],
-        |row| row.get::<_, bool>(0),
-    )?;
-    if !exists {
-        tx.execute_batch(include_str!("../../migrations/02_add_stats.sql"))?;
-    }
-    tx.commit()?;
+// Salinan pernyataan dari migrations/02b_player_vectors.sql untuk keadaan
+// parsial (tabel atau kolom sudah ada sebagian). Berkas migrasi tetap menjadi
+// sumber utama saat keduanya belum diterapkan.
+const PLAYER_VECTORS_TABLE_SQL: &str = "CREATE TABLE player_vectors (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    UNIQUE (user_id, item_id)
+);";
+const BRIDGE_OPEN_COLUMN_SQL: &str = "ALTER TABLE player_saves
+ADD COLUMN bridge_open INTEGER NOT NULL DEFAULT 0 CHECK (bridge_open IN (0, 1));";
+
+fn table_exists(conn: &Connection, name: &str) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)",
+        [name],
+        |row| row.get(0),
+    )
+}
+
+fn column_exists(conn: &Connection, table: &str, column: &str) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info(?1) WHERE name = ?2)",
+        [table, column],
+        |row| row.get(0),
+    )
+}
+
+fn migration_applied(conn: &Connection, name: &str) -> rusqlite::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name = ?1)",
+        [name],
+        |row| row.get(0),
+    )
+}
+
+fn record_migration(conn: &Connection, name: &str) -> rusqlite::Result<()> {
+    conn.execute("INSERT INTO schema_migrations (name) VALUES (?1)", [name])?;
     Ok(())
+}
+
+/// Menjalankan migrasi secara idempoten dan mencatatnya di `schema_migrations`.
+/// Database lama yang dibuat sebelum tabel ini ada di-bootstrap dengan memeriksa
+/// efek tiap migrasi, sehingga kolom seperti `spotted_count` tidak ditambahkan
+/// dua kali dan data lama tetap aman.
+fn migrate_schema(conn: &mut Connection) -> rusqlite::Result<()> {
+    conn.pragma_update(None, "foreign_keys", true)?;
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (
+            name TEXT PRIMARY KEY,
+            applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );",
+    )?;
+
+    if !migration_applied(&tx, "01_init.sql")? {
+        tx.execute_batch(include_str!("../../migrations/01_init.sql"))?;
+        record_migration(&tx, "01_init.sql")?;
+    }
+
+    if !migration_applied(&tx, "02_add_stats.sql")? {
+        if !column_exists(&tx, "player_saves", "spotted_count")? {
+            tx.execute_batch(include_str!("../../migrations/02_add_stats.sql"))?;
+        }
+        record_migration(&tx, "02_add_stats.sql")?;
+    }
+
+    if !migration_applied(&tx, "02b_player_vectors.sql")? {
+        let vectors_table = table_exists(&tx, "player_vectors")?;
+        let bridge_column = column_exists(&tx, "player_saves", "bridge_open")?;
+        if !vectors_table && !bridge_column {
+            tx.execute_batch(include_str!("../../migrations/02b_player_vectors.sql"))?;
+        } else {
+            if !vectors_table {
+                tx.execute_batch(PLAYER_VECTORS_TABLE_SQL)?;
+            }
+            if !bridge_column {
+                tx.execute_batch(BRIDGE_OPEN_COLUMN_SQL)?;
+            }
+        }
+        record_migration(&tx, "02b_player_vectors.sql")?;
+    }
+
+    tx.commit()
 }
 
 fn resolve_paths() -> (PathBuf, PathBuf) {
@@ -153,10 +224,8 @@ fn resolve_paths() -> (PathBuf, PathBuf) {
 async fn main() {
     let (db_path, public_dir) = resolve_paths();
     let mut conn = Connection::open(&db_path).expect("Gagal membuka game.db");
-    let init_sql = include_str!("../../migrations/01_init.sql");
-    conn.execute_batch(init_sql).expect("Gagal menjalankan migrasi SQLite");
+    migrate_schema(&mut conn).expect("Gagal menjalankan migrasi SQLite");
     migrate_passwords(&mut conn).expect("Gagal menjalankan migrasi kata sandi");
-    migrate_stats(&mut conn).expect("Gagal menjalankan migrasi statistik");
 
     let state = Arc::new(AppState {
         db: Mutex::new(conn),
@@ -334,4 +403,54 @@ async fn save_progress(
         ));
     }
     Ok("OK")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn applied_migrations(conn: &Connection) -> Vec<String> {
+        let mut stmt = conn
+            .prepare("SELECT name FROM schema_migrations ORDER BY applied_at, name")
+            .unwrap();
+        stmt.query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<String>>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn bootstraps_legacy_database_without_duplicating_columns() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(include_str!("../../migrations/01_init.sql"))
+            .unwrap();
+        conn.execute_batch(include_str!("../../migrations/02_add_stats.sql"))
+            .unwrap();
+
+        migrate_schema(&mut conn).unwrap();
+
+        assert!(column_exists(&conn, "player_saves", "spotted_count").unwrap());
+        assert!(table_exists(&conn, "player_vectors").unwrap());
+        assert!(column_exists(&conn, "player_saves", "bridge_open").unwrap());
+        assert_eq!(
+            applied_migrations(&conn),
+            ["01_init.sql", "02_add_stats.sql", "02b_player_vectors.sql"]
+        );
+
+        migrate_schema(&mut conn).unwrap();
+        assert_eq!(applied_migrations(&conn).len(), 3);
+    }
+
+    #[test]
+    fn fresh_database_applies_every_migration_once() {
+        let mut conn = Connection::open_in_memory().unwrap();
+
+        migrate_schema(&mut conn).unwrap();
+        migrate_schema(&mut conn).unwrap();
+
+        assert_eq!(
+            applied_migrations(&conn),
+            ["01_init.sql", "02_add_stats.sql", "02b_player_vectors.sql"]
+        );
+    }
 }
