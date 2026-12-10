@@ -1,3 +1,6 @@
+// Bab 4: dipakai puzzle Jembatan Vektor saat diintegrasikan ke engine.
+#[allow(dead_code)]
+mod basis;
 mod linalg;
 
 use linalg::{trainer_can_see, Vec2};
