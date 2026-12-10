@@ -22,6 +22,22 @@ pub fn spans_plane(a: Vec2, b: Vec2) -> bool {
     determinant(a, b).abs() > DET_EPSILON
 }
 
+/// TUGAS 3 (Bab 4): koordinat `target` terhadap basis terurut `B = (a, b)`.
+///
+/// Mengembalikan `None` jika `a`, `b` tidak merentang R^2 (bukan basis).
+/// Selain itu memakai aturan Cramer:
+/// `c1 = det [t b] / det [a b]`, `c2 = det [a t] / det [a b]`,
+/// sehingga `c1 * a + c2 * b = target`.
+pub fn coordinates_in_basis(a: Vec2, b: Vec2, target: Vec2) -> Option<Vec2> {
+    if !spans_plane(a, b) {
+        return None;
+    }
+    let det = determinant(a, b);
+    let c1 = determinant(target, b) / det;
+    let c2 = determinant(a, target) / det;
+    Some(Vec2::new(c1, c2))
+}
+
 // ==========================================
 // UJI UNIT (Jalankan cargo test)
 // ==========================================
@@ -40,11 +56,29 @@ mod tests {
         let b = Vec2::new(2.0, 4.0);
         assert!(close(determinant(a, b), 0.0));
         assert!(!spans_plane(a, b));
+        assert_eq!(coordinates_in_basis(a, b, Vec2::new(4.0, 2.0)), None);
 
         // Pasangan C = (1, 1), D = (1, -1) bebas linear: det [C D] = -2.
         let c = Vec2::new(1.0, 1.0);
         let d = Vec2::new(1.0, -1.0);
         assert!(close(determinant(c, d), -2.0));
         assert!(spans_plane(c, d));
+    }
+
+    #[test]
+    fn test_coordinates_in_basis_follow_basis_order() {
+        let c = Vec2::new(1.0, 1.0);
+        let d = Vec2::new(1.0, -1.0);
+        let target = Vec2::new(4.0, 2.0);
+
+        // Basis terurut (C, D): 3C + 1D = (4, 2).
+        let coords = coordinates_in_basis(c, d, target).expect("C, D adalah basis");
+        assert!(close(coords.x, 3.0) && close(coords.y, 1.0));
+        let rebuilt = c.scale(coords.x).add(d.scale(coords.y));
+        assert!(close(rebuilt.x, target.x) && close(rebuilt.y, target.y));
+
+        // Urutan basis ditukar (D, C): koordinat ikut tertukar menjadi (1, 3).
+        let swapped = coordinates_in_basis(d, c, target).expect("D, C adalah basis");
+        assert!(close(swapped.x, 1.0) && close(swapped.y, 3.0));
     }
 }
