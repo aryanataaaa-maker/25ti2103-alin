@@ -1,5 +1,4 @@
-// Bab 4: dipakai puzzle Jembatan Vektor saat diintegrasikan ke engine.
-#[allow(dead_code)]
+// Bab 4: dipakai puzzle Jembatan Vektor; diekspor ke JS lewat fungsi `basis_*`.
 mod basis;
 mod linalg;
 
@@ -29,6 +28,33 @@ const MAP: [[u8; 15]; 10] = [
     [1, 0, 0, 0, 0, 3, 3, 3, 3, 3, 3, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
+
+/// Bab 4: `det [a b]` untuk dua vektor kolom `a`, `b`.
+#[wasm_bindgen]
+pub fn basis_determinant(ax: f32, ay: f32, bx: f32, by: f32) -> f32 {
+    basis::determinant(Vec2::new(ax, ay), Vec2::new(bx, by))
+}
+
+/// Bab 4: `true` jika `a`, `b` bebas linear (merentang R^2) dan sah sebagai basis jembatan.
+#[wasm_bindgen]
+pub fn basis_spans_plane(ax: f32, ay: f32, bx: f32, by: f32) -> bool {
+    basis::spans_plane(Vec2::new(ax, ay), Vec2::new(bx, by))
+}
+
+/// Bab 4: koordinat `t` terhadap basis terurut `(a, b)` sebagai `[c1, c2]`,
+/// atau `undefined` di JS jika `a`, `b` bukan basis.
+#[wasm_bindgen]
+pub fn basis_coordinates(
+    ax: f32,
+    ay: f32,
+    bx: f32,
+    by: f32,
+    tx: f32,
+    ty: f32,
+) -> Option<Vec<f32>> {
+    basis::coordinates_in_basis(Vec2::new(ax, ay), Vec2::new(bx, by), Vec2::new(tx, ty))
+        .map(|c| vec![c.x, c.y])
+}
 
 #[allow(dead_code)]
 #[derive(Serialize, Deserialize)]
