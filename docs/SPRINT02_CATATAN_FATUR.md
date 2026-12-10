@@ -49,14 +49,17 @@ pub fn coordinates_in_basis(a: Vec2, b: Vec2, target: Vec2) -> Option<Vec2> {
 ### Hasil `cargo test --locked` (folder `game_wasm`)
 
 ```text
-running 5 tests
+running 8 tests
 test basis::tests::test_coordinates_in_basis_follow_basis_order ... ok
 test basis::tests::test_dependent_vectors_do_not_span_plane ... ok
 test linalg::tests::test_dot_and_norm ... ok
 test linalg::tests::test_projection_and_slide ... ok
 test linalg::tests::test_trainer_los ... ok
+test tests::bridge_puzzle_rejects_dependent_and_wrong_coords_then_opens_on_correct_basis ... ok
+test tests::river_blocks_until_bridge_opens_and_items_can_be_picked_up ... ok
+test tests::wind_zone_and_level_switching_work ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out
 ```
 
 Dua uji Bab 4:
@@ -96,5 +99,4 @@ Hasil verifikasi otomatis (akun sementara, `game.db` dikembalikan setelahnya):
 | Login ulang | `pos (40, 100)`, `bridge_open true`, `vector_ids [2, 3]` (C dan D tersimpan) |
 
 > **Bukti 3.1**: screenshot terminal `cargo run --locked` + halaman `http://localhost:3000`.
-
-**Bukti 3.2A–3.2C dan Tabel 3.1 belum bisa diambil**: puzzle jembatan belum ada di engine (`lib.rs`) maupun `index.html`. Lihat `docs/SISA_PEKERJAAN_SPRINT02.md`.
+> **Bukti 3.2A–3.2C & Tabel 3.1**: puzzle Jembatan Vektor sudah lengkap di `lib.rs` dan `public/index.html`; tinggal dijalankan di browser (`http://localhost:3000`, klik **Ke Lantai 2 (Jembatan)**) untuk mengambil tangkapan layar. Lihat `docs/SISA_PEKERJAAN_SPRINT02.md`.

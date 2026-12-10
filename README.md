@@ -174,3 +174,14 @@ Unggah hasil pekerjaanmu pada penugasan di **Microsoft Teams** dengan menyertaka
 ## 8. Penjelasan Modifikasi Vektor (Bagian 5 - Fatur Hanafi)
 
 Modifikasi pada `game_wasm/src/lib.rs` mengimplementasikan **dua opsi**: **Opsi 1 (Wind Zone / Arus Sungai)** melalui *tile* baru bernilai `3` pada `MAP` dan **Opsi 4 (Visualisasi Vektor)** dengan menampilkan arah hadap Trainer serta arah kecepatan pemain langsung di *framebuffer*. Opsi 1 memakai penjumlahan vektor gaya $\mathbf{v} = \mathbf{u} + \mathbf{w}$ dengan $\mathbf{u} = 1.5 \cdot \text{normalize}(\text{input})$ dan dorongan tetap $\mathbf{w} = (0.3, 0.0)$ setiap *frame* melalui `Vec2::normalize`, `Vec2::scale`, dan `Vec2::add`. Opsi 4 memakai normalisasi dan skala vektor: `trainer_dir` dinormalisasi lalu diskalakan 20 piksel, sedangkan `player_vel` diskalakan 12 piksel untuk digambar sebagai deretan titik. Pengujian di peramban setelah `wasm-pack build` menunjukkan karakter terdorong ke kanan di *tile* Wind Zone (koordinat terekam `(141.1, 130.0)`) dan visualisasi vektor terlihat jelas pada **Screenshot 5.1**.
+
+---
+
+## 9. Integrasi Sprint 02 (Bab 4 - Jembatan Vektor)
+
+Branch `sprint02-integrasi` menambahkan Lantai 2 (`vector_bridge`, ukuran $24 \times 16$ *tile*) beserta mekanik kebebasan linear, *span*, dan koordinat basis di $\mathbb{R}^2$:
+
+- **`game_wasm/src/basis.rs`**: implementasi `determinant`, `spans_plane` (`|det| > 1e-6`), dan `coordinates_in_basis` (aturan Cramer) beserta uji unitnya.
+- **`game_wasm/src/lib.rs` & `public/index.html`**: perpindahan lantai lewat tangga ungu atau tombol **Ke Lantai 2 (Jembatan)**, pemungutan 4 item vektor (`A=(1,2)`, `B=(2,4)`, `C=(1,1)`, `D=(1,-1)`), panel uji basis & koefisien menuju bendera target `(4, 2)` di tepi timur, serta visualisasi garis *span* 1D dan titik kombinasi linear langsung di *framebuffer*.
+- **`migrations/02b_player_vectors.sql` & `server/src/main.rs`**: tabel `schema_migrations`, tabel `player_vectors` dengan kunci `UNIQUE (user_id, item_id)`, serta kolom `bridge_open` pada `player_saves` yang tersinkronisasi saat login dan klik **Simpan ke SQLite**.
+
