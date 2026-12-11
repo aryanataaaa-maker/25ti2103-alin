@@ -185,3 +185,43 @@ Branch `sprint02-integrasi` menambahkan Lantai 2 (`vector_bridge`, ukuran $24 \t
 - **`game_wasm/src/lib.rs` & `public/index.html`**: perpindahan lantai lewat tangga ungu atau tombol **Ke Lantai 2 (Jembatan)**, pemungutan 4 item vektor (`A=(1,2)`, `B=(2,4)`, `C=(1,1)`, `D=(1,-1)`), panel uji basis & koefisien menuju bendera target `(4, 2)` di tepi timur, serta visualisasi garis *span* 1D dan titik kombinasi linear langsung di *framebuffer*.
 - **`migrations/02b_player_vectors.sql` & `server/src/main.rs`**: tabel `schema_migrations`, tabel `player_vectors` dengan kunci `UNIQUE (user_id, item_id)`, serta kolom `bridge_open` pada `player_saves` yang tersinkronisasi saat login dan klik **Simpan ke SQLite**.
 
+---
+
+## 10. Integrasi Sprint 03 (Bab 5 - Rantai Markov di Pelataran Menara)
+
+Branch `sprint03-integrasi` menambahkan Lantai 3 (**Pelataran Menara**, `tower_courtyard`, $15 \times 10$ *tile*) yang menerapkan **Rantai Markov** (Howard Anton & Chris Rorres, *Elementary Linear Algebra*, edisi ke-11, §5.5):
+
+### Komponen Utama
+- **`game_wasm/src/markov.rs`**: implementasi `advance()` (perkalian matriks transisi stokastik kolom dengan vektor distribusi), `stationary()` (distribusi stasioner 2-keadaan, termasuk kasus penyerap, lambat, identitas, dan periodik), serta `sample()` (pengambilan aksi acak deterministik memakai *seed* LCG) beserta 4 uji unit bawaan.
+- **`game_wasm/src/slimes.rs` & `game_wasm/src/world.rs`**: katalog bersama untuk 2 slime awal (**Slime Tunas** dan **Slime Bara**), 2 slime liar (**Slime Embun** dan **Slime Angin**), 3 keadaan cuaca (`Cerah`, `Berawan`, `Hujan`), serta metadata level `tower_courtyard`.
+- **`game_wasm/src/lib.rs` & `public/index.html`**: peta Pelataran Menara dengan **Papan JTK POLBAN** (tekan `E`), **Trainer Menara** (duel Rantai Markov), **Slime Liar** (penangkapan sah jika masih hidup dan $\text{HP} \le 50\%$ HP maksimum), pembaruan cuaca 3-keadaan berbasis Rantai Markov, pemilih **Slime aktif**, serta panel **Riwayat Giliran**.
+- **`migrations/03_weather_and_battle.sql` & `server/src/main.rs`**:
+  - Kolom `player_saves.current_weather`, tabel `player_catches`, dan tabel `battle_logs` dengan kunci unik `UNIQUE (user_id, battle_id, turn_no)`.
+  - Endpoint `/api/weather`, `/api/catch`, `/api/battle/turn` (`ON CONFLICT (user_id, battle_id, turn_no) DO NOTHING`), serta sinkronisasi penuh saat `/api/login` dan `/api/save`.
+  - Port default server: **`43104`** (dapat diubah melalui variabel lingkungan `VECTOR_VALLEY_PORT`).
+
+### Cara Membangun dan Menjalankan Sprint 03
+```powershell
+cd game_wasm
+cargo test --locked
+wasm-pack build --target web --out-dir ../public/pkg
+cd ../server
+cargo test --locked
+cargo run --locked
+```
+Buka **`http://localhost:43104`** di peramban. Contoh akun uji khusus praktikum:
+- Nama pengguna: `uji-sprint03`
+- Kata sandi contoh: `Markov-Uji-2026!` *(jangan tampilkan kata sandi pada tangkapan layar pengumpulan)*.
+
+### Penjelasan Singkat Matriks Transisi Rantai Markov
+Dalam duel Trainer Menara dengan urutan keadaan `(Serang, Bertahan)`, matriks transisi yang digunakan adalah:
+
+$$
+P = \begin{bmatrix} 0{,}8 & 0{,}3 \\ 0{,}2 & 0{,}7 \end{bmatrix}
+$$
+
+- **Arti baris dan kolom:** entri $p_{ij}$ pada baris $i$ (keadaan **tujuan**) dan kolom $j$ (keadaan **asal**) menyatakan peluang berpindah dari keadaan $j$ ke keadaan $i$ pada satu langkah (di kode Rust: `transition[destination][source]`). Karena setiap kolom merangkum seluruh kemungkinan tujuan dari satu keadaan asal, **jumlah setiap kolom selalu sama dengan 1** ($0{,}8+0{,}2=1$ dan $0{,}3+0{,}7=1$), sehingga $P$ adalah **matriks stokastik kolom**.
+- **Evolusi langkah:** dari distribusi awal $\mathbf{x}(0) = [1,\ 0]^T$, satu giliran menghasilkan $\mathbf{x}(1) = P\mathbf{x}(0) = [0{,}8,\ 0{,}2]^T$ (Serang 80%, Bertahan 20%), dan giliran kedua menghasilkan $\mathbf{x}(2) = P\mathbf{x}(1) = [0{,}7,\ 0{,}3]^T$.
+- **Hubungan distribusi stasioner dengan vektor eigen:** distribusi stasioner $\boldsymbol{\pi} = [0{,}6,\ 0{,}4]^T$ memenuhi persamaan titik tetap $P\boldsymbol{\pi} = \boldsymbol{\pi} = 1\cdot\boldsymbol{\pi}$ dengan $\pi_1 + \pi_2 = 1$. Dengan demikian, $\boldsymbol{\pi}$ merupakan **vektor eigen** dari matriks transisi $P$ yang berpadanan dengan **nilai eigen $\lambda = 1$** dan telah dinormalisasi agar jumlah komponennya bernilai 1.
+
+
