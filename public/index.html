@@ -3,65 +3,108 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vector Valley &amp; Jembatan Vektor</title>
+  <title>Vector Valley — Pelataran Menara (Bab 5)</title>
   <style>
     * { box-sizing: border-box; user-select: none; }
-    input, select { user-select: text; }
+    input, select, textarea { user-select: text; }
     body { margin: 0; background: #1a1b26; color: #fff; font-family: monospace; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; touch-action: none; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #24283b; font-size: 12px; flex-wrap: wrap; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #24283b; font-size: 12px; flex-wrap: wrap; border-bottom: 1px solid #333955; }
     .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .action-btn { padding: 6px 10px; border-radius: 4px; border: none; font-family: monospace; font-weight: bold; cursor: pointer; font-size: 12px; }
-    .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     #btn-save { background: #7aa2f7; color: #1a1b26; }
-    #btn-level { background: #bb9af7; color: #1a1b26; }
-    .workspace { flex: 1; display: flex; justify-content: center; align-items: center; gap: 16px; padding: 10px 14px; min-height: 0; overflow-y: auto; }
+    #level-select { padding: 5px 8px; border-radius: 4px; border: 1px solid #565f89; background: #1a1b26; color: #c0caf5; font-family: monospace; font-size: 12px; cursor: pointer; }
+    #level-select:disabled { opacity: 0.5; cursor: not-allowed; }
+    .workspace { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 16px; padding: 12px 14px; min-height: 0; overflow-y: auto; }
     .screen { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; min-width: 0; }
-    canvas { width: 100%; max-width: 720px; max-height: 76dvh; aspect-ratio: 3/2; image-rendering: pixelated; border: 4px solid #414868; border-radius: 8px; background: #11131c; }
-    #hud { font-size: 12px; color: #a9b1d6; text-align: center; margin: 8px 0 0; max-width: 720px; }
-    #bridge-panel { display: none; width: 310px; flex-shrink: 0; background: #24283b; border: 2px solid #414868; border-radius: 8px; padding: 12px; font-size: 12px; }
-    #bridge-panel.visible { display: flex; flex-direction: column; gap: 10px; }
+    canvas { width: 100%; max-width: 680px; max-height: 70dvh; aspect-ratio: 3/2; image-rendering: pixelated; border: 4px solid #414868; border-radius: 8px; background: #11131c; }
+    #hud { font-size: 12px; color: #a9b1d6; text-align: center; margin: 8px 0 0; max-width: 680px; line-height: 1.4; }
+    .side-panel { display: none; width: 370px; flex-shrink: 0; background: #24283b; border: 2px solid #414868; border-radius: 8px; padding: 12px; font-size: 12px; max-height: calc(100dvh - 70px); overflow-y: auto; }
+    .side-panel.visible { display: flex; flex-direction: column; gap: 10px; }
     .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .panel-header h4 { margin: 0; font-size: 13px; color: #c0caf5; }
-    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: bold; }
+    .card { background: #1a1b26; border: 1px solid #3b4261; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .card-title { font-size: 11px; color: #7aa2f7; font-weight: bold; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: bold; white-space: nowrap; }
     .badge-locked { background: #3b4261; color: #e0af68; }
     .badge-open { background: #233b2d; color: #9ece6a; }
+    .badge-cerah { background: #3a3118; color: #f7d788; }
+    .badge-berawan { background: #2d344a; color: #c0caf5; }
+    .badge-hujan { background: #1d2f49; color: #7dcfff; }
+    .badge-starter { background: #2b324b; color: #a9b1d6; }
+    .badge-wild { background: #1e382b; color: #9ece6a; }
     .inv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .inv-chip { padding: 6px 8px; border-radius: 5px; border: 1px solid #414868; background: #1a1b26; color: #565f89; font-size: 11px; }
     .inv-chip.collected { border-color: #e0af68; background: #2c281c; color: #f7d788; font-weight: bold; }
+    .slime-list { display: flex; flex-direction: column; gap: 5px; }
+    .slime-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 5px; border: 1px solid #333955; background: #161722; font-size: 11px; }
+    .slime-item.active { border-color: #7aa2f7; background: #1f253d; }
     .target-note { background: #1a1b26; border-left: 3px solid #7aa2f7; padding: 6px 8px; color: #c0caf5; line-height: 1.4; }
     #bridge-form { display: flex; flex-direction: column; gap: 8px; }
     .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field label { font-size: 11px; color: #a9b1d6; }
-    .field select, .field input { width: 100%; padding: 6px 8px; border-radius: 4px; border: 1px solid #414868; background: #1a1b26; color: #fff; font-family: monospace; font-size: 12px; }
+    .field select, .field input, #active-slime-select { width: 100%; padding: 6px 8px; border-radius: 4px; border: 1px solid #414868; background: #161722; color: #fff; font-family: monospace; font-size: 12px; }
     #btn-build-bridge { padding: 8px; border-radius: 4px; border: none; background: #e0af68; color: #1a1b26; font-family: monospace; font-weight: bold; cursor: pointer; }
     #btn-build-bridge:disabled { opacity: 0.45; cursor: not-allowed; }
     #bridge-feedback { min-height: 40px; padding: 8px; border-radius: 5px; background: #1a1b26; border: 1px solid #414868; color: #a9b1d6; line-height: 1.4; font-size: 11px; }
     #bridge-feedback.err { border-color: #f7768e; color: #f7768e; background: #2a1a22; }
     #bridge-feedback.warn { border-color: #e0af68; color: #e0af68; background: #2a2419; }
     #bridge-feedback.ok { border-color: #9ece6a; color: #9ece6a; background: #1c2a21; }
-    .controls { display: none; height: 30dvh; padding: 12px 24px; justify-content: space-between; align-items: center; background: #24283b; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-weather { background: #7dcfff; color: #1a1b26; }
+    .btn-interact { background: #e0af68; color: #1a1b26; width: 100%; }
+    .btn-attack { background: #f7768e; color: #1a1b26; flex: 1; }
+    .btn-defend { background: #7aa2f7; color: #1a1b26; flex: 1; }
+    .btn-catch { background: #9ece6a; color: #1a1b26; flex: 1; }
+    .btn-secondary { background: #414868; color: #c0caf5; }
+    .hp-bar-wrap { width: 100%; height: 8px; background: #2d3247; border-radius: 4px; overflow: hidden; }
+    .hp-bar { height: 100%; transition: width 0.15s ease; }
+    .hp-player { background: #9ece6a; }
+    .hp-enemy { background: #f7768e; }
+    .prob-bar { display: flex; width: 100%; height: 10px; border-radius: 4px; overflow: hidden; background: #2d3247; }
+    .prob-attack { background: #f7768e; }
+    .prob-defend { background: #7aa2f7; }
+    .muted { color: #a9b1d6; font-size: 11px; line-height: 1.4; }
+    .highlight-note { padding: 6px 8px; border-radius: 5px; font-size: 11px; line-height: 1.4; background: #161722; border: 1px solid #3b4261; color: #c0caf5; }
+    .highlight-note.ok { border-color: #9ece6a; color: #9ece6a; background: #1a2a21; }
+    .highlight-note.err { border-color: #f7768e; color: #f7768e; background: #2b1a22; }
+    .highlight-note.info { border-color: #7dcfff; color: #c0caf5; background: #182334; }
+    .log-list { display: flex; flex-direction: column; gap: 5px; max-height: 170px; overflow-y: auto; }
+    .log-entry { padding: 5px 7px; border-radius: 4px; background: #161722; border-left: 3px solid #7aa2f7; font-size: 10.5px; line-height: 1.35; color: #c0caf5; }
+    .log-entry.wild { border-left-color: #9ece6a; }
+    .log-meta { color: #7aa2f7; font-weight: bold; }
+    #sign-box { display: none; }
+    #sign-box.visible { display: flex; }
+    #battle-box { display: none; }
+    #battle-box.visible { display: flex; }
+    .controls { display: none; height: 26dvh; padding: 10px 24px; justify-content: space-between; align-items: center; background: #24283b; }
     @media (pointer: coarse) { .controls { display: flex; } }
-    @media (max-width: 900px) {
-      .workspace { flex-direction: column; justify-content: flex-start; }
-      #bridge-panel { width: 100%; max-width: 720px; }
+    @media (max-width: 960px) {
+      .workspace { flex-direction: column; align-items: center; }
+      .side-panel { width: 100%; max-width: 680px; max-height: none; }
     }
-    .dpad { display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 4px; }
+    .dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 4px; }
     .btn { background: #414868; border: none; border-radius: 8px; color: #fff; font-size: 18px; touch-action: none; }
     .btn:active { background: #7aa2f7; color: #1a1b26; }
+    .btn-touch-e { width: 64px; height: 64px; border-radius: 50%; background: #e0af68; color: #1a1b26; font-weight: bold; font-size: 18px; border: none; font-family: monospace; }
     #login-box { position: fixed; inset: 0; background: #1a1b26; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; z-index: 10; padding: 16px; }
     #login-form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-    #login-form input, #login-form button { width: 240px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
-    #login-error { color: #f7768e; font-size: 12px; max-width: 280px; text-align: center; min-height: 16px; }
+    #login-form input, #login-form button { width: 260px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
+    #login-error { color: #f7768e; font-size: 12px; max-width: 300px; text-align: center; min-height: 16px; }
     #save-msg { color: #9ece6a; font-size: 12px; }
     #spotted-stat { color: #f7768e; font-size: 12px; white-space: nowrap; }
   </style>
 </head>
 <body>
   <div id="login-box">
-    <h3>Vector Valley (SQLite &amp; Jembatan Vektor)</h3>
+    <h3>Vector Valley — Pelataran Menara (Bab 5)</h3>
+    <p class="muted" style="max-width:320px;text-align:center;margin:0;">
+      Gunakan akun uji khusus praktikum (misalnya <strong>uji-sprint03</strong>). Kata sandi tidak ditampilkan pada layar permainan.
+    </p>
     <form id="login-form">
-      <input id="uname" placeholder="Nama pengguna / NIM" autocomplete="username" required />
+      <input id="uname" placeholder="Nama pengguna uji (cth: uji-sprint03)" autocomplete="username" required />
       <input id="upass" type="password" placeholder="Kata sandi akun uji" autocomplete="current-password" required />
       <button id="btn-go" type="submit" style="background:#7aa2f7;color:#1a1b26;font-weight:bold;cursor:pointer;">Login dan Muat Progres</button>
     </form>
@@ -73,7 +116,11 @@
     <div class="topbar-right">
       <span id="spotted-stat">👁 0</span>
       <span id="save-msg"></span>
-      <button id="btn-level" class="action-btn" disabled>Ke Lantai 2</button>
+      <select id="level-select" aria-label="Pilih Lantai" disabled>
+        <option value="tower_courtyard">Lantai 3: Pelataran Menara (Bab 5)</option>
+        <option value="vector_bridge">Lantai 2: Jembatan Vektor (Bab 4)</option>
+        <option value="vector_valley">Lantai 1: Vector Valley (Bab 3)</option>
+      </select>
       <button id="btn-save" class="action-btn" disabled>💾 Simpan ke SQLite</button>
     </div>
   </div>
@@ -84,7 +131,8 @@
       <p id="hud">Login untuk mulai bermain.</p>
     </div>
 
-    <aside id="bridge-panel" aria-label="Panel Jembatan Vektor">
+    <!-- Panel Lantai 2: Jembatan Vektor (Bab 4) -->
+    <aside id="bridge-panel" class="side-panel" aria-label="Panel Jembatan Vektor">
       <div class="panel-header">
         <h4>Jembatan Vektor (Bab 4)</h4>
         <span id="bridge-badge" class="badge badge-locked">🔒 Terkunci</span>
@@ -130,6 +178,102 @@
 
       <div id="bridge-feedback">Pungut minimal 2 item vektor di tepi barat untuk menguji basis jembatan.</div>
     </aside>
+
+    <!-- Panel Lantai 3: Pelataran Menara (Bab 5 - Rantai Markov) -->
+    <aside id="courtyard-panel" class="side-panel" aria-label="Panel Pelataran Menara">
+      <div class="panel-header">
+        <h4>Pelataran Menara (Bab 5)</h4>
+        <span id="weather-badge" class="badge badge-cerah">☀️ Cerah</span>
+      </div>
+
+      <!-- Cuaca Rantai Markov -->
+      <div class="card">
+        <div class="card-title">
+          <span>Cuaca Pelataran (Rantai Markov)</span>
+          <button id="btn-weather" class="action-btn btn-weather" type="button">Perbarui cuaca</button>
+        </div>
+        <div id="weather-detail" class="muted">
+          Cuaca aktif: <strong>Cerah</strong> (tersimpan di <code>player_saves.current_weather</code>).
+        </div>
+      </div>
+
+      <!-- Koleksi Slime & Slime Aktif -->
+      <div class="card">
+        <div class="card-title">
+          <span>Koleksi Slime (<span id="slime-count">2</span>)</span>
+          <span class="muted">Slime aktif</span>
+        </div>
+        <select id="active-slime-select" aria-label="Pilih Slime Aktif"></select>
+        <div id="slime-list" class="slime-list"></div>
+      </div>
+
+      <!-- Tombol Interaksi (E) -->
+      <button id="btn-interact" class="action-btn btn-interact" type="button" disabled>
+        Dekati Papan JTK / Trainer / Slime Liar (E)
+      </button>
+
+      <!-- Kotak Papan JTK POLBAN -->
+      <div id="sign-box" class="card">
+        <div class="card-title">
+          <span id="sign-title">Papan JTK POLBAN</span>
+          <button id="btn-close-sign" class="action-btn btn-secondary" type="button" style="padding:2px 6px;font-size:11px;">Tutup</button>
+        </div>
+        <div id="sign-body" class="highlight-note info"></div>
+      </div>
+
+      <!-- Kotak Duel / Pertemuan Rantai Markov -->
+      <div id="battle-box" class="card">
+        <div class="card-title">
+          <span id="battle-title">Duel Rantai Markov</span>
+          <span id="battle-turn-badge" class="badge badge-locked">Giliran 0</span>
+        </div>
+
+        <div class="row-between" style="font-size:11px;">
+          <span id="battle-enemy-label">Lawan</span>
+          <span id="battle-enemy-hp">HP 0/0</span>
+        </div>
+        <div class="hp-bar-wrap"><div id="battle-enemy-bar" class="hp-bar hp-enemy" style="width:100%;"></div></div>
+
+        <div class="row-between" style="font-size:11px;">
+          <span id="battle-player-label">Slime Aktif</span>
+          <span id="battle-player-hp">HP 0/0</span>
+        </div>
+        <div class="hp-bar-wrap"><div id="battle-player-bar" class="hp-bar hp-player" style="width:100%;"></div></div>
+
+        <div style="display:flex;flex-direction:column;gap:4px;margin-top:2px;">
+          <div class="row-between" style="font-size:11px;">
+            <span id="prob-header" style="color:#c0caf5;font-weight:bold;">Peluang Lawan x(0)</span>
+            <span id="prob-values" style="color:#e0af68;">Serang 100% | Bertahan 0%</span>
+          </div>
+          <div class="prob-bar">
+            <div id="prob-attack-fill" class="prob-attack" style="width:100%;"></div>
+            <div id="prob-defend-fill" class="prob-defend" style="width:0%;"></div>
+          </div>
+          <div id="stationary-line" class="muted">Distribusi stasioner π: Serang 60.0% (0.60) | Bertahan 40.0% (0.40)</div>
+          <div id="sampled-action-line" class="muted">Aksi terpilih (sampling acak): belum ada giliran.</div>
+        </div>
+
+        <div id="battle-note" class="highlight-note">Pilih aksi untuk menjalankan giliran.</div>
+
+        <div class="btn-row">
+          <button id="btn-attack" class="action-btn btn-attack" type="button">⚔️ Serang</button>
+          <button id="btn-defend" class="action-btn btn-defend" type="button">🛡️ Bertahan</button>
+          <button id="btn-catch" class="action-btn btn-catch" type="button" style="display:none;">🟢 Tangkap</button>
+          <button id="btn-close-battle" class="action-btn btn-secondary" type="button">Tutup</button>
+        </div>
+      </div>
+
+      <!-- Riwayat Giliran (battle_logs SQLite) -->
+      <div class="card">
+        <div class="card-title">
+          <span>Riwayat Giliran (battle_logs)</span>
+          <span id="log-count" class="muted">0 catatan</span>
+        </div>
+        <div id="battle-log-list" class="log-list">
+          <div class="muted">Belum ada riwayat giliran tersimpan.</div>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <div class="controls">
@@ -138,6 +282,7 @@
       <button class="btn" data-bit="4" type="button">◀</button><div></div><button class="btn" data-bit="8" type="button">▶</button>
       <div></div><button class="btn" data-bit="2" type="button">▼</button><div></div>
     </div>
+    <button id="btn-touch-e" class="btn-touch-e" type="button">E</button>
   </div>
 
   <script type="module">
@@ -148,6 +293,13 @@
       { id: 3, label: 'D', x: 1, y: -1 },
     ];
 
+    const SLIME_FALLBACK = {
+      slime_tunas: { slime_id: 'slime_tunas', slime_name: 'Slime Tunas', element: 'Daun', max_hp: 42, attack: 10, source: 'starter' },
+      slime_bara: { slime_id: 'slime_bara', slime_name: 'Slime Bara', element: 'Api', max_hp: 40, attack: 12, source: 'starter' },
+      slime_embun: { slime_id: 'slime_embun', slime_name: 'Slime Embun', element: 'Air', max_hp: 36, attack: 8, source: 'wild' },
+      slime_angin: { slime_id: 'slime_angin', slime_name: 'Slime Angin', element: 'Angin', max_hp: 34, attack: 9, source: 'wild' },
+    };
+
     const loginForm = document.getElementById('login-form');
     const loginBox = document.getElementById('login-box');
     const loginErr = document.getElementById('login-error');
@@ -157,7 +309,7 @@
     const spottedStatEl = document.getElementById('spotted-stat');
     const loginBtn = document.getElementById('btn-go');
     const saveBtn = document.getElementById('btn-save');
-    const levelBtn = document.getElementById('btn-level');
+    const levelSelect = document.getElementById('level-select');
     const unameInput = document.getElementById('uname');
     const upassInput = document.getElementById('upass');
 
@@ -173,6 +325,45 @@
     const bridgeForm = document.getElementById('bridge-form');
     const bridgeFeedbackEl = document.getElementById('bridge-feedback');
 
+    const courtyardPanel = document.getElementById('courtyard-panel');
+    const weatherBadge = document.getElementById('weather-badge');
+    const weatherDetail = document.getElementById('weather-detail');
+    const weatherBtn = document.getElementById('btn-weather');
+    const slimeCountEl = document.getElementById('slime-count');
+    const activeSlimeSel = document.getElementById('active-slime-select');
+    const slimeListEl = document.getElementById('slime-list');
+    const interactBtn = document.getElementById('btn-interact');
+    const touchEBtn = document.getElementById('btn-touch-e');
+
+    const signBox = document.getElementById('sign-box');
+    const signTitle = document.getElementById('sign-title');
+    const signBody = document.getElementById('sign-body');
+    const closeSignBtn = document.getElementById('btn-close-sign');
+
+    const battleBox = document.getElementById('battle-box');
+    const battleTitle = document.getElementById('battle-title');
+    const battleTurnBadge = document.getElementById('battle-turn-badge');
+    const battleEnemyLabel = document.getElementById('battle-enemy-label');
+    const battleEnemyHp = document.getElementById('battle-enemy-hp');
+    const battleEnemyBar = document.getElementById('battle-enemy-bar');
+    const battlePlayerLabel = document.getElementById('battle-player-label');
+    const battlePlayerHp = document.getElementById('battle-player-hp');
+    const battlePlayerBar = document.getElementById('battle-player-bar');
+    const probHeader = document.getElementById('prob-header');
+    const probValues = document.getElementById('prob-values');
+    const probAttackFill = document.getElementById('prob-attack-fill');
+    const probDefendFill = document.getElementById('prob-defend-fill');
+    const stationaryLine = document.getElementById('stationary-line');
+    const sampledActionLine = document.getElementById('sampled-action-line');
+    const battleNote = document.getElementById('battle-note');
+    const attackBtn = document.getElementById('btn-attack');
+    const defendBtn = document.getElementById('btn-defend');
+    const catchBtn = document.getElementById('btn-catch');
+    const closeBattleBtn = document.getElementById('btn-close-battle');
+
+    const logCountEl = document.getElementById('log-count');
+    const battleLogListEl = document.getElementById('battle-log-list');
+
     let engine = null;
     let animId = null;
     let mask = 0;
@@ -181,6 +372,11 @@
     let lastVectorKey = null;
     let lastMapId = null;
     let lastBridgeOpen = null;
+    let lastNearby = null;
+    let currentCatches = [];
+    let currentBattleLogs = [];
+    let currentBattleSnapshot = null;
+    let battleCounter = 0;
 
     const keys = {
       ArrowUp: 1, KeyW: 1,
@@ -195,9 +391,190 @@
       return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
     }
 
+    function showTransientSaveMsg(text, isError = false) {
+      saveMsgEl.style.color = isError ? '#f7768e' : '#9ece6a';
+      saveMsgEl.textContent = text;
+      setTimeout(() => {
+        if (saveMsgEl.textContent === text) {
+          saveMsgEl.textContent = '';
+        }
+      }, 3000);
+    }
+
+    function handleUnauthorized() {
+      if (animId) cancelAnimationFrame(animId);
+      engine = null;
+      mask = 0;
+      spottedCount = 0;
+      wasSpotted = false;
+      currentCatches = [];
+      currentBattleLogs = [];
+      currentBattleSnapshot = null;
+      spottedStatEl.textContent = '👁 0';
+      bridgePanel.classList.remove('visible');
+      courtyardPanel.classList.remove('visible');
+      levelSelect.disabled = true;
+      saveBtn.disabled = true;
+      loginBox.style.display = '';
+      statusEl.textContent = 'Belum login';
+      saveMsgEl.textContent = '';
+      loginErr.textContent = 'Sesi berakhir. Silakan login kembali.';
+      upassInput.focus();
+    }
+
     function setFeedback(text, kind = '') {
       bridgeFeedbackEl.textContent = text;
       bridgeFeedbackEl.className = kind;
+    }
+
+    function weatherMeta(weather) {
+      if (weather === 'Hujan') {
+        return { icon: '🌧️', cls: 'badge-hujan', effect: 'Bonus +2 ATK untuk Slime Air & Daun' };
+      }
+      if (weather === 'Berawan') {
+        return { icon: '⛅', cls: 'badge-berawan', effect: 'Bonus +1 ATK untuk Slime Angin' };
+      }
+      return { icon: '☀️', cls: 'badge-cerah', effect: 'Bonus +2 ATK untuk Slime Api' };
+    }
+
+    function renderWeatherUI(weather, probInfo = null) {
+      const meta = weatherMeta(weather);
+      weatherBadge.textContent = `${meta.icon} ${weather}`;
+      weatherBadge.className = `badge ${meta.cls}`;
+      if (probInfo) {
+        weatherDetail.innerHTML =
+          `Transisi <strong>${probInfo.previous} → ${probInfo.current}</strong> (${meta.effect}).<br />` +
+          `Peluang Markov: Cerah ${(probInfo.p_cerah * 100).toFixed(0)}% · Berawan ${(probInfo.p_berawan * 100).toFixed(0)}% · Hujan ${(probInfo.p_hujan * 100).toFixed(0)}%.`;
+      } else {
+        weatherDetail.innerHTML =
+          `Cuaca aktif: <strong>${weather}</strong> (${meta.effect}). Tersimpan di SQLite.`;
+      }
+    }
+
+    function renderSlimeCollectionUI() {
+      const activeId = engine ? engine.get_active_slime_id() : 'slime_tunas';
+      slimeCountEl.textContent = String(currentCatches.length);
+
+      activeSlimeSel.innerHTML = '';
+      for (const s of currentCatches) {
+        const opt = document.createElement('option');
+        opt.value = s.slime_id;
+        opt.textContent = `${s.slime_name} (${s.element}, HP ${s.max_hp}, ATK ${s.attack})`;
+        activeSlimeSel.appendChild(opt);
+      }
+      if (currentCatches.some((s) => s.slime_id === activeId)) {
+        activeSlimeSel.value = activeId;
+      }
+
+      slimeListEl.innerHTML = '';
+      for (const s of currentCatches) {
+        const row = document.createElement('div');
+        const isActive = s.slime_id === activeId;
+        row.className = isActive ? 'slime-item active' : 'slime-item';
+        const badgeCls = s.source === 'wild' ? 'badge-wild' : 'badge-starter';
+        const badgeText = s.source === 'wild' ? 'Tangkapan' : 'Starter';
+        row.innerHTML =
+          `<span>${isActive ? '★ ' : ''}<strong>${s.slime_name}</strong> · ${s.element} (HP ${s.max_hp}, ATK ${s.attack})</span>` +
+          `<span class="badge ${badgeCls}">${badgeText}</span>`;
+        slimeListEl.appendChild(row);
+      }
+    }
+
+    function renderBattleLogsUI() {
+      logCountEl.textContent = `${currentBattleLogs.length} catatan`;
+      battleLogListEl.innerHTML = '';
+      if (currentBattleLogs.length === 0) {
+        battleLogListEl.innerHTML = '<div class="muted">Belum ada riwayat giliran tersimpan.</div>';
+        return;
+      }
+      for (const log of currentBattleLogs.slice(0, 12)) {
+        const div = document.createElement('div');
+        div.className = log.opponent_kind === 'wild' ? 'log-entry wild' : 'log-entry';
+        const pS = (log.p_attack * 100).toFixed(0);
+        const pB = (log.p_defend * 100).toFixed(0);
+        div.innerHTML =
+          `<div class="log-meta">[${log.battle_id}] Giliran ${log.turn_no} · ${log.opponent_name} (${log.weather})</div>` +
+          `<div>${log.active_slime}: <strong>${log.player_action}</strong> vs Lawan: <strong>${log.enemy_action}</strong> | x(${log.turn_no})=(${pS}%, ${pB}%) | HP ${log.player_hp}:${log.enemy_hp}</div>`;
+        battleLogListEl.appendChild(div);
+      }
+    }
+
+    function renderBattleSnapshotUI(snap) {
+      currentBattleSnapshot = snap;
+      if (!snap) {
+        battleBox.classList.remove('visible');
+        return;
+      }
+      battleBox.classList.add('visible');
+      battleTitle.textContent = snap.opponent_kind === 'trainer' ? 'Duel Trainer (Rantai Markov)' : 'Pertemuan Slime Liar';
+      battleTurnBadge.textContent = `Giliran ${snap.turn_no}`;
+      battleTurnBadge.className = snap.finished ? 'badge badge-open' : 'badge badge-locked';
+
+      const halfHp = Math.floor(snap.enemy_max_hp / 2);
+      const catchHint = snap.opponent_kind === 'wild' && snap.catchable ? ' · SIAP TANGKAP (≤50%)' : '';
+      battleEnemyLabel.textContent = `${snap.opponent_name}${catchHint}`;
+      battleEnemyHp.textContent = `HP ${snap.enemy_hp}/${snap.enemy_max_hp}`;
+      battleEnemyBar.style.width = `${Math.max(0, Math.min(100, (snap.enemy_hp / Math.max(1, snap.enemy_max_hp)) * 100))}%`;
+
+      battlePlayerLabel.textContent = `Slime aktif: ${snap.active_slime_name}`;
+      battlePlayerHp.textContent = `HP ${snap.player_hp}/${snap.player_max_hp}`;
+      battlePlayerBar.style.width = `${Math.max(0, Math.min(100, (snap.player_hp / Math.max(1, snap.player_max_hp)) * 100))}%`;
+
+      const pAtkPct = (snap.p_attack * 100).toFixed(1);
+      const pDefPct = (snap.p_defend * 100).toFixed(1);
+      probHeader.textContent = `Peluang Lawan x(${snap.turn_no})`;
+      probValues.textContent = `Serang ${pAtkPct}% (${snap.p_attack.toFixed(2)}) | Bertahan ${pDefPct}% (${snap.p_defend.toFixed(2)})`;
+      probAttackFill.style.width = `${Math.max(0, Math.min(100, snap.p_attack * 100))}%`;
+      probDefendFill.style.width = `${Math.max(0, Math.min(100, snap.p_defend * 100))}%`;
+
+      stationaryLine.textContent =
+        `Stasioner π: Serang ${(snap.stationary_attack * 100).toFixed(1)}% (${snap.stationary_attack.toFixed(2)}) | ` +
+        `Bertahan ${(snap.stationary_defend * 100).toFixed(1)}% (${snap.stationary_defend.toFixed(2)})`;
+
+      if (snap.enemy_action) {
+        sampledActionLine.innerHTML =
+          `Aksi giliran ${snap.turn_no}: Pemain <strong>${snap.player_action}</strong> · ` +
+          `Lawan (sampling acak dari x(${snap.turn_no})) <strong>${snap.enemy_action}</strong>`;
+      } else {
+        sampledActionLine.textContent = 'Aksi terpilih (sampling acak): jalankan giliran pertama.';
+      }
+
+      battleNote.textContent = snap.note || '';
+      battleNote.className = snap.outcome === 'caught' || snap.outcome === 'victory'
+        ? 'highlight-note ok'
+        : snap.outcome === 'defeat'
+          ? 'highlight-note err'
+          : 'highlight-note info';
+
+      attackBtn.disabled = snap.finished;
+      defendBtn.disabled = snap.finished;
+      if (snap.opponent_kind === 'wild') {
+        catchBtn.style.display = '';
+        catchBtn.disabled = snap.finished;
+        catchBtn.textContent = snap.catchable
+          ? `🟢 Tangkap (HP ${snap.enemy_hp} ≤ ${halfHp})`
+          : `Tangkap (butuh HP ≤ ${halfHp})`;
+      } else {
+        catchBtn.style.display = 'none';
+      }
+    }
+
+    function updateNearbyButton(nearby) {
+      if (nearby === 'sign') {
+        interactBtn.disabled = false;
+        interactBtn.textContent = '📋 Baca Papan JTK POLBAN (Tekan E)';
+      } else if (nearby === 'trainer') {
+        interactBtn.disabled = false;
+        interactBtn.textContent = '⚔️ Duel Trainer Menara (Tekan E)';
+      } else if (nearby.startsWith('wild:')) {
+        const id = nearby.slice(5);
+        const name = SLIME_FALLBACK[id]?.slime_name || 'Slime Liar';
+        interactBtn.disabled = false;
+        interactBtn.textContent = `🟢 Hadapi ${name} Liar (Tekan E)`;
+      } else {
+        interactBtn.disabled = true;
+        interactBtn.textContent = 'Dekati Papan JTK / Trainer / Slime Liar (E)';
+      }
     }
 
     function syncVectorUI(vectorIds) {
@@ -243,25 +620,22 @@
         sel.disabled = false;
       }
 
-      if (owned.has(Number(prevFirst)) && prevFirst !== '') {
-        vecFirstSel.value = prevFirst;
-      } else {
-        vecFirstSel.value = String(ownedItems[0].id);
-      }
-
-      if (owned.has(Number(prevSecond)) && prevSecond !== '') {
-        vecSecondSel.value = prevSecond;
-      } else {
-        vecSecondSel.value = String(ownedItems[ownedItems.length > 1 ? 1 : 0].id);
-      }
+      vecFirstSel.value = owned.has(Number(prevFirst)) && prevFirst !== ''
+        ? prevFirst
+        : String(ownedItems[0].id);
+      vecSecondSel.value = owned.has(Number(prevSecond)) && prevSecond !== ''
+        ? prevSecond
+        : String(ownedItems[ownedItems.length > 1 ? 1 : 0].id);
 
       buildBridgeBtn.disabled = ownedItems.length < 2;
     }
 
-    function syncLevelAndBridgeUI(mapId, bridgeOpen) {
-      const isBridge = mapId === 'vector_bridge';
-      bridgePanel.classList.toggle('visible', isBridge);
-      levelBtn.textContent = isBridge ? 'Ke Lantai 1 (Lembah)' : 'Ke Lantai 2 (Jembatan)';
+    function syncLevelAndPanelsUI(mapId, bridgeOpen) {
+      bridgePanel.classList.toggle('visible', mapId === 'vector_bridge');
+      courtyardPanel.classList.toggle('visible', mapId === 'tower_courtyard');
+      if (levelSelect.value !== mapId) {
+        levelSelect.value = mapId;
+      }
 
       if (bridgeOpen) {
         bridgeBadge.textContent = '✅ Terbuka';
@@ -272,8 +646,121 @@
       }
     }
 
+    function makeBattleId(prefix) {
+      battleCounter += 1;
+      const ts = Date.now().toString(36).slice(-5);
+      return `${prefix}-${ts}-${battleCounter}`;
+    }
+
+    async function handleInteract() {
+      if (!engine || engine.get_map_id() !== 'tower_courtyard' || engine.is_in_battle()) return;
+      const nearby = engine.get_nearby_interactable();
+      const prefix = nearby === 'trainer' ? 'duel-trainer' : 'wild-slime';
+      const raw = engine.interact(makeBattleId(prefix));
+      const res = JSON.parse(raw);
+
+      if (!res.ok) {
+        hudEl.style.color = '#e0af68';
+        hudEl.textContent = res.error || 'Tidak ada objek di dekat pemain.';
+        return;
+      }
+      if (res.kind === 'sign') {
+        signTitle.textContent = res.title;
+        signBody.innerHTML = res.lines.map((line) => `<div style="margin-bottom:4px;">• ${line}</div>`).join('');
+        signBox.classList.add('visible');
+        return;
+      }
+      if (res.kind === 'battle_start') {
+        signBox.classList.remove('visible');
+        mask = 0;
+        renderBattleSnapshotUI(res);
+      }
+    }
+
+    async function persistBattleTurn(snap) {
+      const resp = await fetch('/api/battle/turn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          battle_id: snap.battle_id,
+          turn_no: snap.turn_no,
+          opponent_kind: snap.opponent_kind,
+          opponent_name: snap.opponent_name,
+          active_slime: snap.active_slime_name,
+          player_action: snap.player_action,
+          enemy_action: snap.enemy_action,
+          p_attack: snap.p_attack,
+          p_defend: snap.p_defend,
+          player_hp: snap.player_hp,
+          enemy_hp: snap.enemy_hp,
+          weather: snap.weather,
+          note: snap.note,
+        }),
+      });
+      if (resp.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data.battle_logs)) {
+          currentBattleLogs = data.battle_logs;
+          renderBattleLogsUI();
+        }
+      }
+    }
+
+    async function persistCatch(slimeId) {
+      const resp = await fetch('/api/catch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slime_id: slimeId }),
+      });
+      if (resp.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      if (resp.ok) {
+        const data = await resp.json();
+        if (Array.isArray(data.catches)) {
+          currentCatches = data.catches;
+          renderSlimeCollectionUI();
+        }
+        showTransientSaveMsg('Slime tersimpan di player_catches.');
+      }
+    }
+
+    async function runBattleAction(action) {
+      if (!engine || !engine.is_in_battle()) return;
+      const raw = engine.battle_step(action);
+      const res = JSON.parse(raw);
+
+      if (!res.ok) {
+        battleNote.textContent = res.error || 'Aksi tidak dapat dijalankan.';
+        battleNote.className = 'highlight-note err';
+        return;
+      }
+
+      renderBattleSnapshotUI(res);
+
+      try {
+        await persistBattleTurn(res);
+        if (res.caught_slime_id) {
+          await persistCatch(res.caught_slime_id);
+        }
+      } catch (err) {
+        console.error(err);
+        showTransientSaveMsg('Gagal sinkron log ke server.', true);
+      }
+    }
+
     window.addEventListener('keydown', (e) => {
       if (!engine || isTypingElement(e.target)) return;
+      if (e.code === 'KeyE') {
+        e.preventDefault();
+        handleInteract();
+        return;
+      }
       if (keys[e.code]) {
         e.preventDefault();
         mask |= keys[e.code];
@@ -304,13 +791,61 @@
       btn.addEventListener('pointercancel', release);
       btn.addEventListener('pointerleave', release);
     });
+    touchEBtn.addEventListener('click', () => handleInteract());
 
-    levelBtn.addEventListener('click', () => {
+    levelSelect.addEventListener('change', () => {
       if (!engine) return;
-      const nextMap = engine.get_map_id() === 'vector_bridge' ? 'vector_valley' : 'vector_bridge';
-      engine.set_level(nextMap);
+      engine.set_level(levelSelect.value);
+      renderBattleSnapshotUI(null);
+      signBox.classList.remove('visible');
       mask = 0;
-      levelBtn.blur();
+      levelSelect.blur();
+    });
+
+    activeSlimeSel.addEventListener('change', () => {
+      if (!engine) return;
+      engine.set_active_slime(activeSlimeSel.value);
+      renderSlimeCollectionUI();
+      activeSlimeSel.blur();
+    });
+
+    interactBtn.addEventListener('click', () => handleInteract());
+    closeSignBtn.addEventListener('click', () => signBox.classList.remove('visible'));
+    attackBtn.addEventListener('click', () => runBattleAction('attack'));
+    defendBtn.addEventListener('click', () => runBattleAction('defend'));
+    catchBtn.addEventListener('click', () => runBattleAction('catch'));
+    closeBattleBtn.addEventListener('click', () => {
+      if (engine) engine.close_battle();
+      renderBattleSnapshotUI(null);
+    });
+
+    weatherBtn.addEventListener('click', async () => {
+      if (!engine || weatherBtn.disabled) return;
+      weatherBtn.disabled = true;
+      try {
+        const raw = engine.advance_weather();
+        const res = JSON.parse(raw);
+        renderWeatherUI(res.current, res);
+        const resp = await fetch('/api/weather', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ current_weather: res.current }),
+        });
+        if (resp.status === 401) {
+          handleUnauthorized();
+          return;
+        }
+        if (resp.ok) {
+          showTransientSaveMsg(`Cuaca "${res.current}" tersimpan di SQLite.`);
+        } else {
+          showTransientSaveMsg('Gagal menyimpan cuaca.', true);
+        }
+      } catch (err) {
+        console.error(err);
+        showTransientSaveMsg('Gagal menghubungi server.', true);
+      } finally {
+        weatherBtn.disabled = false;
+      }
     });
 
     bridgeForm.addEventListener('submit', (e) => {
@@ -334,7 +869,7 @@
       } else {
         setFeedback(res.message, 'err');
       }
-      syncLevelAndBridgeUI(engine.get_map_id(), engine.is_bridge_open());
+      syncLevelAndPanelsUI(engine.get_map_id(), engine.is_bridge_open());
     });
 
     loginForm.addEventListener('submit', async (e) => {
@@ -368,9 +903,14 @@
         }
 
         const wasm = await wasmMod.default();
-        const initialMap = data.map_id || 'vector_valley';
+        const initialMap = data.map_id || 'tower_courtyard';
         const initialBridge = Boolean(data.bridge_open);
         const initialVectors = Array.isArray(data.vector_ids) ? data.vector_ids : [];
+        const initialWeather = data.current_weather || 'Cerah';
+        currentCatches = Array.isArray(data.catches) && data.catches.length > 0
+          ? data.catches
+          : [SLIME_FALLBACK.slime_tunas, SLIME_FALLBACK.slime_bara];
+        currentBattleLogs = Array.isArray(data.battle_logs) ? data.battle_logs : [];
 
         engine = new wasmMod.GameEngine(
           data.pos_x,
@@ -379,11 +919,13 @@
           initialBridge,
           new Uint8Array(initialVectors),
         );
+        engine.configure_courtyard(
+          initialWeather,
+          currentCatches.map((c) => c.slime_id).join(','),
+        );
 
         const userId = data.user_id;
         spottedCount = data.spotted_count ?? 0;
-        // Anggap sudah "terlihat" saat login agar posisi tersimpan yang masih
-        // berada dalam jangkauan Trainer tidak dihitung sebagai deteksi baru.
         wasSpotted = true;
         spottedStatEl.textContent = `👁 ${spottedCount}`;
         upassInput.value = '';
@@ -392,6 +934,13 @@
         lastVectorKey = null;
         lastMapId = null;
         lastBridgeOpen = null;
+        lastNearby = null;
+        signBox.classList.remove('visible');
+        renderBattleSnapshotUI(null);
+        renderWeatherUI(initialWeather);
+        renderSlimeCollectionUI();
+        renderBattleLogsUI();
+
         if (initialBridge) {
           setFeedback('Status jembatan terbuka dimuat dari SQLite. Anda bisa langsung menyeberang ke tepi timur.', 'ok');
         } else {
@@ -400,7 +949,7 @@
 
         loginBox.style.display = 'none';
         saveBtn.disabled = false;
-        levelBtn.disabled = false;
+        levelSelect.disabled = false;
 
         const ctx = document.getElementById('gba').getContext('2d');
 
@@ -413,6 +962,7 @@
             const bridgeOpen = engine.is_bridge_open();
             const vectorIds = Array.from(engine.get_vector_ids());
             const vectorKey = vectorIds.join(',');
+            const nearby = engine.get_nearby_interactable();
 
             if (vectorKey !== lastVectorKey) {
               lastVectorKey = vectorKey;
@@ -421,11 +971,13 @@
             if (mapId !== lastMapId || bridgeOpen !== lastBridgeOpen) {
               lastMapId = mapId;
               lastBridgeOpen = bridgeOpen;
-              syncLevelAndBridgeUI(mapId, bridgeOpen);
+              syncLevelAndPanelsUI(mapId, bridgeOpen);
+            }
+            if (nearby !== lastNearby) {
+              lastNearby = nearby;
+              updateNearbyButton(nearby);
             }
 
-            // Statistik Bab 3: hitung setiap kali tanda '!' Trainer baru muncul
-            // (transisi false -> true), bukan setiap frame saat masih terdeteksi.
             const spotted = engine.is_spotted();
             if (spotted && !wasSpotted) {
               spottedCount += 1;
@@ -436,11 +988,33 @@
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
 
-            const floorLabel = mapId === 'vector_bridge' ? 'Lantai 2: Jembatan Vektor' : 'Lantai 1: Vector Valley';
+            const floorLabel = mapId === 'tower_courtyard'
+              ? 'Lantai 3: Pelataran Menara'
+              : mapId === 'vector_bridge'
+                ? 'Lantai 2: Jembatan Vektor'
+                : 'Lantai 1: Vector Valley';
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
-            statusEl.textContent = `ID: ${userId} | ${floorLabel} | Posisi: ${posText}`;
+            const weatherText = mapId === 'tower_courtyard' ? ` | Cuaca: ${engine.get_weather()}` : '';
+            statusEl.textContent = `ID: ${userId} | ${floorLabel} | Posisi: ${posText}${weatherText}`;
 
-            if (mapId === 'vector_bridge') {
+            if (mapId === 'tower_courtyard') {
+              if (engine.is_in_battle()) {
+                hudEl.style.color = '#e0af68';
+                hudEl.textContent = '⚔️ Pertarungan Rantai Markov sedang berlangsung. Pilih aksi pada panel kanan.';
+              } else if (nearby === 'sign') {
+                hudEl.style.color = '#7dcfff';
+                hudEl.textContent = '📋 Tekan E untuk membaca Papan Informasi JTK POLBAN.';
+              } else if (nearby === 'trainer') {
+                hudEl.style.color = '#e0af68';
+                hudEl.textContent = '⚔️ Tekan E untuk memulai duel Rantai Markov dengan Trainer Menara.';
+              } else if (nearby.startsWith('wild:')) {
+                hudEl.style.color = '#9ece6a';
+                hudEl.textContent = '🟢 Tekan E untuk menghadapi Slime liar (tangkap saat hidup dan HP ≤ 50%).';
+              } else {
+                hudEl.style.color = '#a9b1d6';
+                hudEl.textContent = 'Gerak: WASD/Panah | Dekati Papan JTK, Trainer, atau Slime liar lalu tekan E.';
+              }
+            } else if (mapId === 'vector_bridge') {
               if (engine.is_on_east_bank()) {
                 hudEl.style.color = '#9ece6a';
                 hudEl.textContent = '🎉 Berhasil menyeberang ke tepi timur! Klik Simpan ke SQLite untuk menyimpan progres.';
@@ -458,7 +1032,7 @@
               hudEl.style.color = spotted ? '#f7768e' : '#a9b1d6';
               hudEl.textContent = spotted
                 ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
-                : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3) | Tangga ungu: Lantai 2';
+                : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3) | Tangga ungu: pindah lantai';
             }
 
             animId = requestAnimationFrame(loop);
@@ -484,6 +1058,12 @@
       saveBtn.disabled = true;
       saveMsgEl.textContent = 'Menyimpan...';
       try {
+        const ownedSlimeIds = engine
+          .get_owned_slime_ids_csv()
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
         const resp = await fetch('/api/save', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -494,40 +1074,37 @@
             spotted_count: spottedCount,
             bridge_open: engine.is_bridge_open(),
             vector_ids: Array.from(engine.get_vector_ids()),
+            current_weather: engine.get_weather(),
+            caught_slime_ids: ownedSlimeIds,
+            battle_logs: currentBattleLogs.map((l) => ({
+              battle_id: l.battle_id,
+              turn_no: l.turn_no,
+              opponent_kind: l.opponent_kind,
+              opponent_name: l.opponent_name,
+              active_slime: l.active_slime,
+              player_action: l.player_action,
+              enemy_action: l.enemy_action,
+              p_attack: l.p_attack,
+              p_defend: l.p_defend,
+              player_hp: l.player_hp,
+              enemy_hp: l.enemy_hp,
+              weather: l.weather,
+              note: l.note || '',
+            })),
           }),
         });
         if (resp.status === 401) {
-          cancelAnimationFrame(animId);
-          engine = null;
-          mask = 0;
-          spottedCount = 0;
-          wasSpotted = false;
-          spottedStatEl.textContent = '👁 0';
-          bridgePanel.classList.remove('visible');
-          levelBtn.disabled = true;
-          loginBox.style.display = '';
-          statusEl.textContent = 'Belum login';
-          saveMsgEl.textContent = '';
-          loginErr.textContent = 'Sesi berakhir. Silakan login kembali.';
-          upassInput.focus();
+          handleUnauthorized();
           return;
         }
         if (!resp.ok) {
           const data = await resp.json().catch(() => ({}));
-          saveMsgEl.style.color = '#f7768e';
-          saveMsgEl.textContent = data.error || 'Gagal menyimpan progres.';
+          showTransientSaveMsg(data.error || 'Gagal menyimpan progres.', true);
           return;
         }
-        saveMsgEl.style.color = '#9ece6a';
-        saveMsgEl.textContent = 'Progres tersimpan di game.db.';
-        setTimeout(() => {
-          if (saveMsgEl.textContent === 'Progres tersimpan di game.db.') {
-            saveMsgEl.textContent = '';
-          }
-        }, 2500);
+        showTransientSaveMsg('Progres, cuaca, slime & riwayat tersimpan di game.db.');
       } catch (err) {
-        saveMsgEl.style.color = '#f7768e';
-        saveMsgEl.textContent = 'Gagal terhubung ke server.';
+        showTransientSaveMsg('Gagal terhubung ke server.', true);
         console.error(err);
       } finally {
         saveBtn.disabled = !engine;
