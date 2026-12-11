@@ -297,6 +297,7 @@ pub struct GameEngine {
     owned_slimes: Vec<&'static str>,
     active_slime_id: &'static str,
     active_battle: Option<BattleState>,
+    vignette: Vec<u8>,
 }
 
 #[wasm_bindgen]
@@ -348,6 +349,7 @@ impl GameEngine {
             owned_slimes: starter_slimes,
             active_slime_id,
             active_battle: None,
+            vignette: vignette_lut(),
         };
         engine.render();
         engine
@@ -1214,6 +1216,30 @@ impl GameEngine {
         }
     }
 
+    fn draw_dither(&mut self, x: i32, y: i32, w: i32, h: i32, rgba: [u8; 4]) {
+        for dy in (0..h).step_by(4) {
+            for dx in (0..w).step_by(4) {
+                self.draw_rect(x + dx, y + dy, 2, 2, rgba);
+            }
+        }
+    }
+
+    fn apply_lighting(&mut self) {
+        let spotted = self.spotted;
+        for (index, shade) in self.vignette.iter().enumerate() {
+            let offset = index * 4;
+            let shade = u16::from(*shade);
+            for channel in 0..3 {
+                self.buffer[offset + channel] =
+                    ((u16::from(self.buffer[offset + channel]) * shade) / 255) as u8;
+            }
+            if spotted {
+                let glow = ((255 - shade) / 5) as u8;
+                self.buffer[offset] = self.buffer[offset].saturating_add(glow);
+            }
+        }
+    }
+
     fn draw_dashed_line(
         &mut self,
         x0: f32,
@@ -1279,58 +1305,63 @@ impl GameEngine {
                 let base_color = match tile {
                     1 => {
                         if self.map_id == LEVEL_COURTYARD_ID {
-                            [72, 76, 98, 255]
+                            [38, 40, 52, 255]
                         } else {
-                            [45, 90, 55, 255]
+                            [26, 29, 34, 255]
                         }
                     }
-                    2 => [165, 225, 250, 255],
-                    3 => [70, 180, 215, 255],
-                    4 => [155, 115, 225, 255],
-                    5 => [50, 125, 210, 255],
+                    2 => [32, 43, 54, 255],
+                    3 => [20, 34, 43, 255],
+                    4 => [42, 31, 51, 255],
+                    5 => [13, 23, 32, 255],
                     6 => {
                         if self.bridge_open {
-                            [185, 125, 65, 255]
+                            [42, 31, 22, 255]
                         } else {
-                            [50, 125, 210, 255]
+                            [13, 23, 32, 255]
                         }
                     }
-                    7 => [95, 110, 145, 255],
-                    8 => [198, 194, 178, 255],
-                    9 => [198, 194, 178, 255],
-                    _ => [130, 200, 100, 255],
+                    7 => [28, 34, 48, 255],
+                    8 => [70, 68, 60, 255],
+                    9 => [70, 68, 60, 255],
+                    _ => [18, 33, 26, 255],
                 };
                 self.draw_rect(px, py, 16, 16, base_color);
 
                 match tile {
+                    0 => self.draw_dither(px, py, 16, 16, [22, 40, 31, 255]),
                     1 if self.map_id == LEVEL_COURTYARD_ID => {
                         // Detail bata menara batu
-                        self.draw_rect(px, py + 7, 16, 1, [54, 58, 76, 255]);
-                        self.draw_rect(px + 7, py, 1, 7, [54, 58, 76, 255]);
-                        self.draw_rect(px + 3, py + 8, 1, 8, [54, 58, 76, 255]);
+                        self.draw_rect(px, py + 7, 16, 1, [48, 50, 64, 255]);
+                        self.draw_rect(px + 7, py, 1, 7, [48, 50, 64, 255]);
+                        self.draw_rect(px + 3, py + 8, 1, 8, [48, 50, 64, 255]);
                     }
+                    1 => self.draw_rect(px, py, 16, 1, [42, 45, 51, 255]),
+                    2 => self.draw_dither(px, py, 16, 16, [40, 54, 68, 255]),
                     3 => {
-                        let wind_mark = [205, 245, 255, 255];
+                        // Penanda visual arah angin w = (0.3, 0.0) ke kanan
+                        let wind_mark = [111, 138, 146, 255];
                         self.draw_rect(px + 3, py + 5, 8, 1, wind_mark);
                         self.draw_rect(px + 10, py + 4, 1, 3, wind_mark);
                         self.draw_rect(px + 5, py + 11, 8, 1, wind_mark);
                         self.draw_rect(px + 12, py + 10, 1, 3, wind_mark);
                     }
                     4 => {
-                        let step = [245, 220, 110, 255];
+                        // Tangga / portal perpindahan lantai
+                        let step = [138, 90, 43, 255];
                         self.draw_rect(px + 2, py + 3, 12, 2, step);
                         self.draw_rect(px + 2, py + 7, 12, 2, step);
                         self.draw_rect(px + 2, py + 11, 12, 2, step);
                     }
                     5 => {
-                        let wave = [95, 170, 240, 255];
+                        let wave = [29, 53, 71, 255];
                         self.draw_rect(px + 2, py + 4, 6, 1, wave);
                         self.draw_rect(px + 8, py + 11, 6, 1, wave);
                     }
                     6 => {
                         if self.bridge_open {
-                            let rail = [115, 70, 30, 255];
-                            let gap = [145, 92, 42, 255];
+                            let rail = [58, 42, 28, 255];
+                            let gap = [24, 18, 12, 255];
                             if ty == 7 {
                                 self.draw_rect(px, py, 16, 2, rail);
                             }
@@ -1340,20 +1371,21 @@ impl GameEngine {
                             self.draw_rect(px + 7, py + 2, 1, 12, gap);
                             self.draw_rect(px + 15, py + 2, 1, 12, gap);
                         } else {
-                            let guide = [130, 195, 245, 255];
+                            let guide = [45, 80, 105, 255];
                             self.draw_rect(px + 2, py + 7, 4, 2, guide);
                             self.draw_rect(px + 10, py + 7, 4, 2, guide);
                         }
                     }
                     7 => {
-                        self.draw_rect(px + 2, py + 2, 12, 12, [60, 72, 100, 255]);
+                        // Panel / konsol kontrol jembatan
+                        self.draw_rect(px + 2, py + 2, 12, 12, [36, 42, 58, 255]);
                         let screen = if self.bridge_open {
-                            [130, 235, 130, 255]
+                            [61, 107, 79, 255]
                         } else {
-                            [115, 235, 255, 255]
+                            [50, 90, 100, 255]
                         };
                         self.draw_rect(px + 4, py + 4, 8, 5, screen);
-                        self.draw_rect(px + 5, py + 11, 6, 2, [245, 200, 90, 255]);
+                        self.draw_rect(px + 5, py + 11, 6, 2, [138, 90, 43, 255]);
                     }
                     8 => {
                         // Pola ubin batu pelataran
@@ -1404,10 +1436,10 @@ impl GameEngine {
                 );
             }
         }
-
         if self.map_id == LEVEL_COURTYARD_ID {
             self.render_weather_overlay();
         }
+        self.apply_lighting();
     }
 
     fn render_courtyard_overlay(&mut self, cam_x: i32, cam_y: i32) {
@@ -1613,6 +1645,24 @@ impl GameEngine {
             }
         }
     }
+}
+
+/// Tabel penggelap radial: terang penuh di dekat pemain, gelap di tepi layar.
+fn vignette_lut() -> Vec<u8> {
+    let center_x = WIDTH as f32 / 2.0;
+    let center_y = HEIGHT as f32 / 2.0;
+    let mut lut = vec![255u8; WIDTH * HEIGHT];
+    for y in 0..HEIGHT {
+        for x in 0..WIDTH {
+            let dx = x as f32 - center_x;
+            let dy = y as f32 - center_y;
+            let distance = (dx * dx + dy * dy).sqrt();
+            let t = ((distance - 64.0) / (150.0 - 64.0)).clamp(0.0, 1.0);
+            let smooth = t * t * (3.0 - 2.0 * t);
+            lut[y * WIDTH + x] = ((1.0 - 0.78 * smooth) * 255.0) as u8;
+        }
+    }
+    lut
 }
 
 #[cfg(test)]
