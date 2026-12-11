@@ -1,5 +1,7 @@
 mod basis;
 mod linalg;
+#[allow(dead_code)]
+mod markov;
 mod vector_items;
 mod world;
 
