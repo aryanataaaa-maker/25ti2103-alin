@@ -895,14 +895,16 @@
 
         let wasmMod;
         try {
-          wasmMod = await import('./pkg/game_wasm.js');
+          wasmMod = await import('./pkg/game_wasm.js?v=sprint03-integrasi');
         } catch (impErr) {
           loginErr.textContent = 'WASM belum dikompilasi. Jalankan: cd game_wasm && wasm-pack build --target web --out-dir ../public/pkg';
           console.error(impErr);
           return;
         }
 
-        const wasm = await wasmMod.default();
+        const wasm = await wasmMod.default({
+          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=sprint03-integrasi', import.meta.url),
+        });
         const initialMap = data.map_id || 'tower_courtyard';
         const initialBridge = Boolean(data.bridge_open);
         const initialVectors = Array.isArray(data.vector_ids) ? data.vector_ids : [];
