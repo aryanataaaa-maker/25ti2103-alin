@@ -2,12 +2,14 @@ mod basis;
 mod linalg;
 mod markov;
 mod slimes;
+mod sprites;
 mod vector_items;
 mod world;
 
 use basis::{coordinates_in_basis, determinant, spans_plane};
 use linalg::{trainer_can_see, Vec2};
 use markov::{advance, sample, stationary, Distribution, Transition};
+use sprites::{KawukFrame, KAWUK_ATTACK, KAWUK_IDLE, KAWUK_WALK, TAHANAN_IDLE, TAHANAN_WALK};
 use serde::{Deserialize, Serialize};
 use slimes::{slime_by_id, weather_index, DEFAULT_WEATHER, SLIME_CATALOG, WEATHERS};
 use vector_items::VECTOR_ITEMS;
@@ -1196,6 +1198,22 @@ impl GameEngine {
         }
     }
 
+    fn draw_sprite(&mut self, x: i32, y: i32, width: usize, pixels: &[u8], flip_x: bool) {
+        for (index, rgba) in pixels.chunks_exact(4).enumerate() {
+            if rgba[3] == 0 {
+                continue;
+            }
+            let column = index % width;
+            let column = if flip_x { width - 1 - column } else { column };
+            let px = x + column as i32;
+            let py = y + (index / width) as i32;
+            if (0..WIDTH as i32).contains(&px) && (0..HEIGHT as i32).contains(&py) {
+                let offset = (py as usize * WIDTH + px as usize) * 4;
+                self.buffer[offset..offset + 4].copy_from_slice(rgba);
+            }
+        }
+    }
+
     fn draw_dashed_line(
         &mut self,
         x0: f32,
@@ -1361,10 +1379,16 @@ impl GameEngine {
             _ => self.render_trainer(cam_x, cam_y),
         }
 
-        // Pemain (kotak merah 12x12)
+        // Pemain (tahanan)
         let player_sx = self.player_pos.x.round() as i32 - cam_x;
         let player_sy = self.player_pos.y.round() as i32 - cam_y;
-        self.draw_rect(player_sx + 2, player_sy + 2, 12, 12, [225, 55, 55, 255]);
+        let moving = self.player_vel.norm() > 0.1;
+        let player_sprite = if moving {
+            TAHANAN_WALK[(self.frame_tick as usize / 8) % TAHANAN_WALK.len()]
+        } else {
+            TAHANAN_IDLE
+        };
+        self.draw_sprite(player_sx, player_sy, 16, player_sprite, self.player_vel.x < 0.0);
 
         // Opsi 4 - Visualisasi Vektor: arah kecepatan = player_vel * 12
         if self.player_vel.norm() > 1e-6 {
@@ -1476,7 +1500,17 @@ impl GameEngine {
     fn render_trainer(&mut self, cam_x: i32, cam_y: i32) {
         let tx = self.trainer_pos.x.round() as i32 - cam_x;
         let ty = self.trainer_pos.y.round() as i32 - cam_y;
-        self.draw_rect(tx + 2, ty + 2, 12, 12, [40, 80, 220, 255]);
+        let distance = self.player_pos.sub(self.trainer_pos).norm();
+        let frames: &[KawukFrame] = if self.spotted && distance < 28.0 {
+            &KAWUK_ATTACK
+        } else if self.spotted {
+            &KAWUK_WALK
+        } else {
+            &KAWUK_IDLE
+        };
+        let interval = if self.spotted { 6 } else { 16 };
+        let frame = frames[(self.frame_tick as usize / interval) % frames.len()];
+        self.draw_sprite(tx - 4, ty - 8, 24, frame, self.trainer_dir.x < 0.0);
         // Indikator arah hadap Trainer
         let face_x = tx + 7 + (self.trainer_dir.x * 4.0) as i32;
         let face_y = ty + 7 + (self.trainer_dir.y * 4.0) as i32;
