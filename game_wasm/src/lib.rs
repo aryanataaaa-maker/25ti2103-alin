@@ -1,13 +1,15 @@
 mod basis;
 mod linalg;
-#[allow(dead_code)]
 mod markov;
+mod slimes;
 mod vector_items;
 mod world;
 
 use basis::{coordinates_in_basis, determinant, spans_plane};
 use linalg::{trainer_can_see, Vec2};
+use markov::{advance, sample, stationary, Distribution, Transition};
 use serde::{Deserialize, Serialize};
+use slimes::{slime_by_id, weather_index, DEFAULT_WEATHER, SLIME_CATALOG, WEATHERS};
 use vector_items::VECTOR_ITEMS;
 use wasm_bindgen::prelude::*;
 use world::{level, DEFAULT_LEVEL_ID};
@@ -24,10 +26,25 @@ const WIND_FORCE: Vec2 = Vec2 { x: 0.3, y: 0.0 };
 
 const LEVEL_VALLEY_ID: &str = "vector_valley";
 const LEVEL_BRIDGE_ID: &str = "vector_bridge";
+const LEVEL_COURTYARD_ID: &str = "tower_courtyard";
+
+// Matriks transisi Rantai Markov (Bab 5): entri [tujuan][asal] (stokastik kolom).
+// Urutan keadaan duel: 0 = Serang, 1 = Bertahan.
+const TRAINER_TRANSITION: Transition<2> = [[0.8, 0.3], [0.2, 0.7]];
+const WILD_TRANSITION: Transition<2> = [[0.8, 0.6], [0.2, 0.4]];
+
+// Matriks transisi cuaca 3-keadaan: 0 = Cerah, 1 = Berawan, 2 = Hujan.
+// Setiap kolom berjumlah 1.0.
+const WEATHER_TRANSITION: Transition<3> = [
+    [0.55, 0.30, 0.20],
+    [0.30, 0.40, 0.35],
+    [0.15, 0.30, 0.45],
+];
 
 // Tile legend:
 // 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Wind Zone,
-// 4 = Portal/Tangga antar lantai, 5 = Sungai, 6 = Jembatan, 7 = Panel Jembatan
+// 4 = Portal/Tangga antar lantai, 5 = Sungai, 6 = Jembatan, 7 = Panel Jembatan,
+// 8 = Ubin Pelataran Menara, 9 = Papan JTK POLBAN
 const MAP_VALLEY: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 1],
@@ -63,6 +80,34 @@ const MAP_BRIDGE: [[u8; 24]; 16] = [
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
+
+// Lantai 3 (tower_courtyard / Pelataran Menara): 15 x 10 tile = 240 x 160 px
+// - (1, 1)  : Tangga portal ke lantai lain (tile 4)
+// - (4, 2)  : Papan JTK POLBAN (tile 9)
+// - (11, 3) : Trainer Menara (duel Rantai Markov)
+// - (6, 7)  : Slime Angin liar
+// - (11, 7) : Slime Embun liar
+const MAP_COURTYARD: [[u8; 15]; 10] = [
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 4, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1],
+    [1, 8, 8, 8, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1],
+    [1, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1],
+    [1, 8, 8, 0, 0, 8, 8, 8, 8, 8, 0, 0, 8, 8, 1],
+    [1, 8, 8, 0, 0, 8, 8, 8, 8, 8, 0, 0, 8, 8, 1],
+    [1, 8, 8, 8, 8, 0, 0, 0, 8, 8, 0, 0, 0, 8, 1],
+    [1, 8, 8, 8, 8, 0, 0, 0, 8, 8, 0, 0, 0, 8, 1],
+    [1, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1],
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+];
+
+// Posisi objek interaktif di Pelataran Menara (piksel dunia)
+const COURTYARD_SIGN_POS: (f32, f32) = (64.0, 32.0);
+const COURTYARD_TRAINER_POS: (f32, f32) = (176.0, 48.0);
+const WILD_SLIME_SPAWNS: [(&str, f32, f32); 2] = [
+    ("slime_angin", 96.0, 112.0),
+    ("slime_embun", 176.0, 112.0),
+];
+const INTERACT_RANGE: f32 = 28.0;
 
 // Posisi item vektor A, B, C, D di tepi barat Lantai 2 (piksel dunia).
 const VECTOR_ITEM_POSITIONS: [(f32, f32); 4] = [
@@ -107,6 +152,20 @@ pub fn basis_coordinates(
         .map(|c| vec![c.x, c.y])
 }
 
+/// Bab 5: satu langkah perkalian matriks transisi 2x2 dengan distribusi kolom.
+#[wasm_bindgen]
+pub fn markov_advance_2(p0: f64, p1: f64, m00: f64, m01: f64, m10: f64, m11: f64) -> Vec<f64> {
+    let next = advance([p0, p1], [[m00, m01], [m10, m11]]);
+    vec![next[0], next[1]]
+}
+
+/// Bab 5: distribusi stasioner 2-keadaan untuk matriks stokastik kolom 2x2.
+#[wasm_bindgen]
+pub fn markov_stationary_2(m00: f64, m01: f64, m10: f64, m11: f64) -> Vec<f64> {
+    let dist = stationary([[m00, m01], [m10, m11]]);
+    vec![dist[0], dist[1]]
+}
+
 #[allow(dead_code)]
 #[derive(Serialize, Deserialize)]
 pub struct SaveState {
@@ -138,6 +197,82 @@ struct BridgeAttemptResult {
     message: String,
 }
 
+#[derive(Clone, Debug)]
+struct BattleState {
+    battle_id: String,
+    opponent_kind: &'static str,
+    opponent_slime_id: Option<&'static str>,
+    opponent_name: String,
+    active_slime_id: &'static str,
+    active_slime_name: &'static str,
+    active_slime_element: &'static str,
+    player_hp: i32,
+    player_max_hp: i32,
+    player_attack: i32,
+    enemy_hp: i32,
+    enemy_max_hp: i32,
+    enemy_attack: i32,
+    transition: Transition<2>,
+    distribution: Distribution<2>,
+    turn_no: u32,
+    finished: bool,
+    outcome: &'static str,
+}
+
+#[derive(Serialize)]
+struct BattleSnapshot {
+    ok: bool,
+    kind: &'static str,
+    battle_id: String,
+    turn_no: u32,
+    opponent_kind: &'static str,
+    opponent_slime_id: Option<&'static str>,
+    opponent_name: String,
+    active_slime_id: &'static str,
+    active_slime_name: &'static str,
+    player_hp: i32,
+    player_max_hp: i32,
+    enemy_hp: i32,
+    enemy_max_hp: i32,
+    p_attack: f64,
+    p_defend: f64,
+    stationary_attack: f64,
+    stationary_defend: f64,
+    player_action: Option<&'static str>,
+    enemy_action: Option<&'static str>,
+    catchable: bool,
+    caught_slime_id: Option<&'static str>,
+    finished: bool,
+    outcome: &'static str,
+    weather: String,
+    note: String,
+}
+
+#[derive(Serialize)]
+struct WeatherUpdateResult {
+    previous: String,
+    current: String,
+    p_cerah: f64,
+    p_berawan: f64,
+    p_hujan: f64,
+    seed: u32,
+}
+
+#[derive(Serialize)]
+struct SignInfoResult {
+    ok: bool,
+    kind: &'static str,
+    title: &'static str,
+    lines: Vec<&'static str>,
+}
+
+#[derive(Serialize)]
+struct ActionErrorResult {
+    ok: bool,
+    kind: &'static str,
+    error: String,
+}
+
 #[wasm_bindgen]
 pub struct GameEngine {
     buffer: Vec<u8>,
@@ -152,6 +287,14 @@ pub struct GameEngine {
     collected_vectors: [bool; 4],
     last_attempt: Option<BridgeAttempt>,
     portal_cooldown: u8,
+    // Sprint 03 (Bab 5 - Pelataran Menara)
+    frame_tick: u32,
+    current_weather: String,
+    weather_seed: u32,
+    battle_seed: u32,
+    owned_slimes: Vec<&'static str>,
+    active_slime_id: &'static str,
+    active_battle: Option<BattleState>,
 }
 
 #[wasm_bindgen]
@@ -176,6 +319,13 @@ impl GameEngine {
                 *slot = true;
             }
         }
+        let starter_slimes: Vec<&'static str> = SLIME_CATALOG
+            .iter()
+            .filter(|s| s.is_starter)
+            .map(|s| s.id)
+            .collect();
+        let active_slime_id = starter_slimes.first().copied().unwrap_or("slime_tunas");
+
         let mut engine = Self {
             buffer: vec![0; WIDTH * HEIGHT * 4],
             map_id: lvl.id.to_string(),
@@ -189,9 +339,39 @@ impl GameEngine {
             collected_vectors: collected,
             last_attempt: None,
             portal_cooldown: 0,
+            frame_tick: 0,
+            current_weather: DEFAULT_WEATHER.to_string(),
+            weather_seed: 1234,
+            battle_seed: 0,
+            owned_slimes: starter_slimes,
+            active_slime_id,
+            active_battle: None,
         };
         engine.render();
         engine
+    }
+
+    /// Sinkronisasi cuaca dan koleksi slime dari SQLite setelah login.
+    pub fn configure_courtyard(&mut self, weather: &str, owned_slime_ids_csv: &str) {
+        if WEATHERS.contains(&weather) {
+            self.current_weather = weather.to_string();
+        }
+        for raw_id in owned_slime_ids_csv.split(',') {
+            let trimmed = raw_id.trim();
+            if let Some(spec) = slime_by_id(trimmed) {
+                if !self.owned_slimes.contains(&spec.id) {
+                    self.owned_slimes.push(spec.id);
+                }
+            }
+        }
+        if !self.owned_slimes.contains(&self.active_slime_id) {
+            self.active_slime_id = self
+                .owned_slimes
+                .first()
+                .copied()
+                .unwrap_or("slime_tunas");
+        }
+        self.render();
     }
 
     pub fn set_input(&mut self, mask: u8) {
@@ -234,12 +414,467 @@ impl GameEngine {
             .collect()
     }
 
+    pub fn get_weather(&self) -> String {
+        self.current_weather.clone()
+    }
+
+    pub fn get_active_slime_id(&self) -> String {
+        self.active_slime_id.to_string()
+    }
+
+    pub fn set_active_slime(&mut self, slime_id: &str) -> bool {
+        if let Some(spec) = slime_by_id(slime_id) {
+            if self.owned_slimes.contains(&spec.id) {
+                self.active_slime_id = spec.id;
+                return true;
+            }
+        }
+        false
+    }
+
+    pub fn get_owned_slime_ids_csv(&self) -> String {
+        self.owned_slimes.join(",")
+    }
+
+    pub fn is_in_battle(&self) -> bool {
+        self.active_battle.is_some()
+    }
+
+    pub fn close_battle(&mut self) {
+        self.active_battle = None;
+        self.render();
+    }
+
+    /// Memperbarui cuaca Pelataran Menara memakai Rantai Markov 3-keadaan
+    /// (`advance` + `sample` dari `markov.rs`).
+    pub fn advance_weather(&mut self) -> String {
+        let prev_idx = weather_index(&self.current_weather);
+        let mut current_dist: Distribution<3> = [0.0; 3];
+        current_dist[prev_idx] = 1.0;
+
+        let next_dist = advance(current_dist, WEATHER_TRANSITION);
+        let (next_idx, next_seed) = sample(next_dist, self.weather_seed);
+        self.weather_seed = next_seed;
+
+        let previous = self.current_weather.clone();
+        self.current_weather = WEATHERS[next_idx].to_string();
+        self.render();
+
+        let res = WeatherUpdateResult {
+            previous,
+            current: self.current_weather.clone(),
+            p_cerah: next_dist[0],
+            p_berawan: next_dist[1],
+            p_hujan: next_dist[2],
+            seed: next_seed,
+        };
+        serde_json::to_string(&res).unwrap_or_else(|_| "{}".to_string())
+    }
+
+    /// Mengembalikan objek interaktif terdekat di Pelataran Menara:
+    /// `"sign"`, `"trainer"`, `"wild:slime_angin"`, `"wild:slime_embun"`, atau `""`.
+    pub fn get_nearby_interactable(&self) -> String {
+        if self.map_id != LEVEL_COURTYARD_ID {
+            return String::new();
+        }
+        let player_center = self.player_pos.add(Vec2::new(8.0, 8.0));
+        let mut best: Option<(f32, String)> = None;
+
+        let candidates = [
+            ("sign".to_string(), COURTYARD_SIGN_POS.0, COURTYARD_SIGN_POS.1),
+            (
+                "trainer".to_string(),
+                COURTYARD_TRAINER_POS.0,
+                COURTYARD_TRAINER_POS.1,
+            ),
+            (
+                format!("wild:{}", WILD_SLIME_SPAWNS[0].0),
+                WILD_SLIME_SPAWNS[0].1,
+                WILD_SLIME_SPAWNS[0].2,
+            ),
+            (
+                format!("wild:{}", WILD_SLIME_SPAWNS[1].0),
+                WILD_SLIME_SPAWNS[1].1,
+                WILD_SLIME_SPAWNS[1].2,
+            ),
+        ];
+
+        for (tag, ox, oy) in candidates {
+            let center = Vec2::new(ox + 8.0, oy + 8.0);
+            let dist = player_center.sub(center).norm();
+            if dist <= INTERACT_RANGE {
+                match &best {
+                    Some((best_dist, _)) if dist >= *best_dist => {}
+                    _ => best = Some((dist, tag)),
+                }
+            }
+        }
+
+        best.map(|(_, tag)| tag).unwrap_or_default()
+    }
+
+    /// Menjalankan interaksi tombol `E` dengan objek terdekat di Pelataran Menara.
+    pub fn interact(&mut self, battle_id: &str) -> String {
+        let nearby = self.get_nearby_interactable();
+        if nearby.is_empty() {
+            return serde_json::to_string(&ActionErrorResult {
+                ok: false,
+                kind: "none",
+                error: "Dekati Papan JTK POLBAN, Trainer Menara, atau Slime liar lalu tekan E."
+                    .to_string(),
+            })
+            .unwrap();
+        }
+        if nearby == "sign" {
+            let info = SignInfoResult {
+                ok: true,
+                kind: "sign",
+                title: "Papan Informasi JTK POLBAN — Pelataran Menara (Bab 5)",
+                lines: vec![
+                    "Selamat datang di Pelataran Menara (Level 3) — Rantai Markov.",
+                    "Matriks transisi Trainer Menara (urutan: Serang, Bertahan): P = [[0.8, 0.3], [0.2, 0.7]].",
+                    "Keadaan awal x(0) = (1, 0) menghasilkan x(1) = P·x(0) = (0.8, 0.2), x(2) = (0.7, 0.3), dan stasioner π = (0.6, 0.4).",
+                    "Peluang x(t) dihitung dari perkalian matriks, sedangkan aksi Trainer dipilih dengan sampling acak.",
+                    "Penangkapan slime liar hanya sah saat slime masih hidup (HP > 0) dan HP ≤ 50% HP maksimum.",
+                ],
+            };
+            return serde_json::to_string(&info).unwrap();
+        }
+        self.start_battle(&nearby, battle_id)
+    }
+
+    /// Memulai duel Trainer (`"trainer"`) atau pertemuan slime liar (`"wild:<slime_id>"`).
+    pub fn start_battle(&mut self, target: &str, battle_id: &str) -> String {
+        let active = slime_by_id(self.active_slime_id).unwrap_or(&SLIME_CATALOG[0]);
+        let clean_battle_id = if battle_id.trim().is_empty() {
+            format!("battle-{}", self.frame_tick + 1)
+        } else {
+            battle_id.trim().to_string()
+        };
+
+        let battle = if target == "trainer" {
+            BattleState {
+                battle_id: clean_battle_id,
+                opponent_kind: "trainer",
+                opponent_slime_id: None,
+                opponent_name: "Trainer Menara (Slime Baja)".to_string(),
+                active_slime_id: active.id,
+                active_slime_name: active.name,
+                active_slime_element: active.element,
+                player_hp: active.max_hp,
+                player_max_hp: active.max_hp,
+                player_attack: active.attack,
+                enemy_hp: 40,
+                enemy_max_hp: 40,
+                enemy_attack: 9,
+                transition: TRAINER_TRANSITION,
+                distribution: [1.0, 0.0],
+                turn_no: 0,
+                finished: false,
+                outcome: "ongoing",
+            }
+        } else if let Some(wild_id) = target.strip_prefix("wild:") {
+            let Some(wild_spec) = slime_by_id(wild_id) else {
+                return serde_json::to_string(&ActionErrorResult {
+                    ok: false,
+                    kind: "error",
+                    error: "Slime liar tidak dikenal.".to_string(),
+                })
+                .unwrap();
+            };
+            BattleState {
+                battle_id: clean_battle_id,
+                opponent_kind: "wild",
+                opponent_slime_id: Some(wild_spec.id),
+                opponent_name: format!("{} (Liar)", wild_spec.name),
+                active_slime_id: active.id,
+                active_slime_name: active.name,
+                active_slime_element: active.element,
+                player_hp: active.max_hp,
+                player_max_hp: active.max_hp,
+                player_attack: active.attack,
+                enemy_hp: wild_spec.max_hp,
+                enemy_max_hp: wild_spec.max_hp,
+                enemy_attack: wild_spec.attack,
+                transition: WILD_TRANSITION,
+                distribution: [1.0, 0.0],
+                turn_no: 0,
+                finished: false,
+                outcome: "ongoing",
+            }
+        } else {
+            return serde_json::to_string(&ActionErrorResult {
+                ok: false,
+                kind: "error",
+                error: "Target duel tidak dikenal.".to_string(),
+            })
+            .unwrap();
+        };
+
+        let st = stationary(battle.transition);
+        let note = if battle.opponent_kind == "trainer" {
+            "Duel Trainer dimulai! Keadaan awal x(0) = (1.00, 0.00). Pilih aksi untuk menjalankan giliran pertama (x(1) = P·x(0) = (0.80, 0.20)).".to_string()
+        } else {
+            format!(
+                "{} liar muncul! Turunkan HP-nya hingga ≤ {} (separuh HP maks) saat masih hidup untuk menangkap.",
+                battle.opponent_name,
+                battle.enemy_max_hp / 2
+            )
+        };
+
+        let snapshot = BattleSnapshot {
+            ok: true,
+            kind: "battle_start",
+            battle_id: battle.battle_id.clone(),
+            turn_no: 0,
+            opponent_kind: battle.opponent_kind,
+            opponent_slime_id: battle.opponent_slime_id,
+            opponent_name: battle.opponent_name.clone(),
+            active_slime_id: battle.active_slime_id,
+            active_slime_name: battle.active_slime_name,
+            player_hp: battle.player_hp,
+            player_max_hp: battle.player_max_hp,
+            enemy_hp: battle.enemy_hp,
+            enemy_max_hp: battle.enemy_max_hp,
+            p_attack: battle.distribution[0],
+            p_defend: battle.distribution[1],
+            stationary_attack: st[0],
+            stationary_defend: st[1],
+            player_action: None,
+            enemy_action: None,
+            catchable: false,
+            caught_slime_id: None,
+            finished: false,
+            outcome: "ongoing",
+            weather: self.current_weather.clone(),
+            note,
+        };
+
+        self.active_battle = Some(battle);
+        self.render();
+        serde_json::to_string(&snapshot).unwrap()
+    }
+
+    /// Menjalankan satu giliran duel/pertemuan (`"attack"`, `"defend"`, atau `"catch"`).
+    /// Memakai `markov::advance`, `markov::stationary`, dan `markov::sample`.
+    pub fn battle_step(&mut self, player_action: &str) -> String {
+        let Some(battle) = self.active_battle.as_mut() else {
+            return serde_json::to_string(&ActionErrorResult {
+                ok: false,
+                kind: "error",
+                error: "Tidak ada duel aktif. Dekati Trainer atau Slime liar lalu tekan E."
+                    .to_string(),
+            })
+            .unwrap();
+        };
+
+        if battle.finished {
+            return serde_json::to_string(&ActionErrorResult {
+                ok: false,
+                kind: "error",
+                error: "Pertarungan sudah selesai. Tutup duel atau mulai pertarungan baru."
+                    .to_string(),
+            })
+            .unwrap();
+        }
+
+        if player_action == "catch" {
+            if battle.opponent_kind != "wild" {
+                return serde_json::to_string(&ActionErrorResult {
+                    ok: false,
+                    kind: "error",
+                    error: "Slime milik Trainer tidak dapat ditangkap.".to_string(),
+                })
+                .unwrap();
+            }
+            if battle.enemy_hp <= 0 || battle.enemy_hp * 2 > battle.enemy_max_hp {
+                return serde_json::to_string(&ActionErrorResult {
+                    ok: false,
+                    kind: "error",
+                    error: format!(
+                        "Belum bisa menangkap: HP {} saat ini {}/{}. Syarat tangkap: masih hidup (HP > 0) dan HP ≤ {} (separuh HP maksimum).",
+                        battle.opponent_name,
+                        battle.enemy_hp,
+                        battle.enemy_max_hp,
+                        battle.enemy_max_hp / 2
+                    ),
+                })
+                .unwrap();
+            }
+        } else if player_action != "attack" && player_action != "defend" {
+            return serde_json::to_string(&ActionErrorResult {
+                ok: false,
+                kind: "error",
+                error: "Aksi tidak dikenal. Gunakan Serang, Bertahan, atau Tangkap.".to_string(),
+            })
+            .unwrap();
+        }
+
+        // 1. Hitung distribusi peluang giliran ini: x(t) = P * x(t-1)
+        let next_dist = advance(battle.distribution, battle.transition);
+        let st = stationary(battle.transition);
+
+        // 2. Sampling aksi aktual lawan dari distribusi x(t)
+        let (enemy_idx, next_seed) = sample(next_dist, self.battle_seed);
+        self.battle_seed = next_seed;
+        battle.distribution = next_dist;
+        battle.turn_no += 1;
+
+        let enemy_action_label = if enemy_idx == 0 { "Serang" } else { "Bertahan" };
+        let weather_bonus = match (self.current_weather.as_str(), battle.active_slime_element) {
+            ("Cerah", "Api") => 2,
+            ("Hujan", "Air") | ("Hujan", "Daun") => 2,
+            ("Berawan", "Angin") => 1,
+            _ => 0,
+        };
+
+        let mut caught_slime_id: Option<&'static str> = None;
+        let player_action_label;
+        let note;
+
+        match player_action {
+            "catch" => {
+                player_action_label = "Tangkap";
+                battle.finished = true;
+                battle.outcome = "caught";
+                if let Some(wild_id) = battle.opponent_slime_id {
+                    if !self.owned_slimes.contains(&wild_id) {
+                        self.owned_slimes.push(wild_id);
+                    }
+                    caught_slime_id = Some(wild_id);
+                }
+                note = format!(
+                    "Berhasil menangkap {} saat HP tersisa {}/{} (≤ 50%)! Masuk ke koleksi slime.",
+                    battle.opponent_name, battle.enemy_hp, battle.enemy_max_hp
+                );
+            }
+            "attack" => {
+                player_action_label = "Serang";
+                let raw_dmg = battle.player_attack + weather_bonus;
+                let dealt = if enemy_idx == 1 {
+                    (raw_dmg / 2).max(1)
+                } else {
+                    raw_dmg
+                };
+                battle.enemy_hp = (battle.enemy_hp - dealt).max(0);
+
+                if battle.enemy_hp == 0 {
+                    battle.finished = true;
+                    battle.outcome = "victory";
+                    note = format!(
+                        "{} menyerang (-{} HP) dan mengalahkan {}! (Lawan memilih {}, peluang Serang {:.0}% / Bertahan {:.0}%).",
+                        battle.active_slime_name,
+                        dealt,
+                        battle.opponent_name,
+                        enemy_action_label,
+                        next_dist[0] * 100.0,
+                        next_dist[1] * 100.0
+                    );
+                } else if enemy_idx == 0 {
+                    let taken = battle.enemy_attack;
+                    battle.player_hp = (battle.player_hp - taken).max(0);
+                    if battle.player_hp == 0 {
+                        battle.finished = true;
+                        battle.outcome = "defeat";
+                    }
+                    note = format!(
+                        "{} menyerang (-{} HP). Lawan terpilih {} (-{} HP ke pemain). Peluang x({}): Serang {:.0}% / Bertahan {:.0}%.",
+                        battle.active_slime_name,
+                        dealt,
+                        enemy_action_label,
+                        taken,
+                        battle.turn_no,
+                        next_dist[0] * 100.0,
+                        next_dist[1] * 100.0
+                    );
+                } else {
+                    note = format!(
+                        "{} menyerang (-{} HP, tertahan). Lawan terpilih {} sehingga damage teredam. Peluang x({}): Serang {:.0}% / Bertahan {:.0}%.",
+                        battle.active_slime_name,
+                        dealt,
+                        enemy_action_label,
+                        battle.turn_no,
+                        next_dist[0] * 100.0,
+                        next_dist[1] * 100.0
+                    );
+                }
+            }
+            _ => {
+                player_action_label = "Bertahan";
+                battle.player_hp = (battle.player_hp + 2).min(battle.player_max_hp);
+                if enemy_idx == 0 {
+                    let taken = (battle.enemy_attack / 2).max(1);
+                    battle.player_hp = (battle.player_hp - taken).max(0);
+                    if battle.player_hp == 0 {
+                        battle.finished = true;
+                        battle.outcome = "defeat";
+                    }
+                    note = format!(
+                        "{} bertahan (+2 HP, lalu menerima -{} HP). Lawan terpilih {}. Peluang x({}): Serang {:.0}% / Bertahan {:.0}%.",
+                        battle.active_slime_name,
+                        taken,
+                        enemy_action_label,
+                        battle.turn_no,
+                        next_dist[0] * 100.0,
+                        next_dist[1] * 100.0
+                    );
+                } else {
+                    note = format!(
+                        "{} bertahan (+2 HP). Lawan juga terpilih {}. Peluang x({}): Serang {:.0}% / Bertahan {:.0}%.",
+                        battle.active_slime_name,
+                        enemy_action_label,
+                        battle.turn_no,
+                        next_dist[0] * 100.0,
+                        next_dist[1] * 100.0
+                    );
+                }
+            }
+        }
+
+        let catchable = !battle.finished
+            && battle.opponent_kind == "wild"
+            && battle.enemy_hp > 0
+            && battle.enemy_hp * 2 <= battle.enemy_max_hp;
+
+        let snapshot = BattleSnapshot {
+            ok: true,
+            kind: "battle_turn",
+            battle_id: battle.battle_id.clone(),
+            turn_no: battle.turn_no,
+            opponent_kind: battle.opponent_kind,
+            opponent_slime_id: battle.opponent_slime_id,
+            opponent_name: battle.opponent_name.clone(),
+            active_slime_id: battle.active_slime_id,
+            active_slime_name: battle.active_slime_name,
+            player_hp: battle.player_hp,
+            player_max_hp: battle.player_max_hp,
+            enemy_hp: battle.enemy_hp,
+            enemy_max_hp: battle.enemy_max_hp,
+            p_attack: next_dist[0],
+            p_defend: next_dist[1],
+            stationary_attack: st[0],
+            stationary_defend: st[1],
+            player_action: Some(player_action_label),
+            enemy_action: Some(enemy_action_label),
+            catchable,
+            caught_slime_id,
+            finished: battle.finished,
+            outcome: battle.outcome,
+            weather: self.current_weather.clone(),
+            note,
+        };
+
+        self.render();
+        serde_json::to_string(&snapshot).unwrap()
+    }
+
     pub fn set_level(&mut self, map_id: &str) {
         if let Some(lvl) = level(map_id) {
             self.map_id = lvl.id.to_string();
             self.player_pos = Vec2::new(lvl.spawn_x, lvl.spawn_y);
             self.player_vel = Vec2::new(0.0, 0.0);
             self.spotted = false;
+            self.active_battle = None;
             self.portal_cooldown = 20;
             self.render();
         }
@@ -263,6 +898,15 @@ impl GameEngine {
     }
 
     pub fn update(&mut self) {
+        self.frame_tick = self.frame_tick.wrapping_add(1);
+
+        // Kunci gerakan peta saat duel aktif di Pelataran Menara.
+        if self.active_battle.is_some() {
+            self.player_vel = Vec2::new(0.0, 0.0);
+            self.render();
+            return;
+        }
+
         let mut input = Vec2::new(0.0, 0.0);
         if self.input_mask & BTN_UP != 0 {
             input.y -= 1.0;
@@ -308,10 +952,10 @@ impl GameEngine {
 
         let center_tile = self.tile_at(self.player_pos.x + 8.0, self.player_pos.y + 8.0);
         if center_tile == 4 && self.portal_cooldown == 0 {
-            let target_level = if self.map_id == LEVEL_VALLEY_ID {
-                LEVEL_BRIDGE_ID
-            } else {
-                LEVEL_VALLEY_ID
+            let target_level = match self.map_id.as_str() {
+                LEVEL_VALLEY_ID => LEVEL_BRIDGE_ID,
+                LEVEL_BRIDGE_ID => LEVEL_COURTYARD_ID,
+                _ => LEVEL_VALLEY_ID,
             };
             self.set_level(target_level);
             return;
@@ -320,6 +964,8 @@ impl GameEngine {
         if self.map_id == LEVEL_BRIDGE_ID {
             self.spotted = false;
             self.pickup_nearby_vectors();
+        } else if self.map_id == LEVEL_COURTYARD_ID {
+            self.spotted = false;
         } else {
             self.spotted = trainer_can_see(
                 self.trainer_pos,
@@ -488,16 +1134,16 @@ impl GameEngine {
         let ty = (py.floor() as i32)
             .div_euclid(16)
             .clamp(0, (rows - 1) as i32) as usize;
-        if self.map_id == LEVEL_BRIDGE_ID {
-            MAP_BRIDGE[ty][tx]
-        } else {
-            MAP_VALLEY[ty][tx]
+        match self.map_id.as_str() {
+            LEVEL_BRIDGE_ID => MAP_BRIDGE[ty][tx],
+            LEVEL_COURTYARD_ID => MAP_COURTYARD[ty][tx],
+            _ => MAP_VALLEY[ty][tx],
         }
     }
 
     fn is_solid(&self, px: f32, py: f32) -> bool {
         match self.tile_at(px, py) {
-            1 | 5 => true,
+            1 | 5 | 9 => true,
             6 => !self.bridge_open,
             _ => false,
         }
@@ -542,6 +1188,14 @@ impl GameEngine {
         }
     }
 
+    fn tint_screen(&mut self, dr: i16, dg: i16, db: i16) {
+        for chunk in self.buffer.chunks_exact_mut(4) {
+            chunk[0] = (chunk[0] as i16 + dr).clamp(0, 255) as u8;
+            chunk[1] = (chunk[1] as i16 + dg).clamp(0, 255) as u8;
+            chunk[2] = (chunk[2] as i16 + db).clamp(0, 255) as u8;
+        }
+    }
+
     fn draw_dashed_line(
         &mut self,
         x0: f32,
@@ -571,6 +1225,7 @@ impl GameEngine {
             "B" => [0b110, 0b101, 0b110, 0b101, 0b110],
             "C" => [0b011, 0b100, 0b100, 0b100, 0b011],
             "D" => [0b110, 0b101, 0b101, 0b101, 0b110],
+            "E" => [0b111, 0b100, 0b110, 0b100, 0b111],
             _ => [0; 5],
         };
         for (ry, bits) in rows.iter().enumerate() {
@@ -582,23 +1237,35 @@ impl GameEngine {
         }
     }
 
+    fn draw_prompt_badge(&mut self, sx: i32, sy: i32) {
+        self.draw_rect(sx + 2, sy - 14, 12, 12, [26, 27, 38, 255]);
+        self.draw_rect(sx + 3, sy - 13, 10, 10, [245, 210, 95, 255]);
+        self.draw_glyph(sx + 5, sy - 13, "E", [26, 27, 38, 255]);
+    }
+
     fn render(&mut self) {
         let (cols, rows) = self.map_dims();
         let (cam_x, cam_y) = self.camera_offset();
 
         for ty in 0..rows {
             for tx in 0..cols {
-                let tile = if self.map_id == LEVEL_BRIDGE_ID {
-                    MAP_BRIDGE[ty][tx]
-                } else {
-                    MAP_VALLEY[ty][tx]
+                let tile = match self.map_id.as_str() {
+                    LEVEL_BRIDGE_ID => MAP_BRIDGE[ty][tx],
+                    LEVEL_COURTYARD_ID => MAP_COURTYARD[ty][tx],
+                    _ => MAP_VALLEY[ty][tx],
                 };
                 let (px, py) = (tx as i32 * 16 - cam_x, ty as i32 * 16 - cam_y);
                 if px + 16 <= 0 || px >= WIDTH as i32 || py + 16 <= 0 || py >= HEIGHT as i32 {
                     continue;
                 }
                 let base_color = match tile {
-                    1 => [45, 90, 55, 255],
+                    1 => {
+                        if self.map_id == LEVEL_COURTYARD_ID {
+                            [72, 76, 98, 255]
+                        } else {
+                            [45, 90, 55, 255]
+                        }
+                    }
                     2 => [165, 225, 250, 255],
                     3 => [70, 180, 215, 255],
                     4 => [155, 115, 225, 255],
@@ -611,13 +1278,20 @@ impl GameEngine {
                         }
                     }
                     7 => [95, 110, 145, 255],
+                    8 => [198, 194, 178, 255],
+                    9 => [198, 194, 178, 255],
                     _ => [130, 200, 100, 255],
                 };
                 self.draw_rect(px, py, 16, 16, base_color);
 
                 match tile {
+                    1 if self.map_id == LEVEL_COURTYARD_ID => {
+                        // Detail bata menara batu
+                        self.draw_rect(px, py + 7, 16, 1, [54, 58, 76, 255]);
+                        self.draw_rect(px + 7, py, 1, 7, [54, 58, 76, 255]);
+                        self.draw_rect(px + 3, py + 8, 1, 8, [54, 58, 76, 255]);
+                    }
                     3 => {
-                        // Penanda visual arah angin w = (0.3, 0.0) ke kanan
                         let wind_mark = [205, 245, 255, 255];
                         self.draw_rect(px + 3, py + 5, 8, 1, wind_mark);
                         self.draw_rect(px + 10, py + 4, 1, 3, wind_mark);
@@ -625,7 +1299,6 @@ impl GameEngine {
                         self.draw_rect(px + 12, py + 10, 1, 3, wind_mark);
                     }
                     4 => {
-                        // Tangga / portal perpindahan lantai
                         let step = [245, 220, 110, 255];
                         self.draw_rect(px + 2, py + 3, 12, 2, step);
                         self.draw_rect(px + 2, py + 7, 12, 2, step);
@@ -655,7 +1328,6 @@ impl GameEngine {
                         }
                     }
                     7 => {
-                        // Panel / konsol kontrol jembatan
                         self.draw_rect(px + 2, py + 2, 12, 12, [60, 72, 100, 255]);
                         let screen = if self.bridge_open {
                             [130, 235, 130, 255]
@@ -665,15 +1337,28 @@ impl GameEngine {
                         self.draw_rect(px + 4, py + 4, 8, 5, screen);
                         self.draw_rect(px + 5, py + 11, 6, 2, [245, 200, 90, 255]);
                     }
+                    8 => {
+                        // Pola ubin batu pelataran
+                        self.draw_rect(px, py + 15, 16, 1, [172, 168, 152, 255]);
+                        self.draw_rect(px + 15, py, 1, 16, [172, 168, 152, 255]);
+                    }
+                    9 => {
+                        // Papan Informasi JTK POLBAN
+                        self.draw_rect(px + 6, py + 10, 4, 5, [112, 74, 42, 255]);
+                        self.draw_rect(px + 1, py + 2, 14, 9, [48, 86, 150, 255]);
+                        self.draw_rect(px + 2, py + 3, 12, 7, [240, 244, 252, 255]);
+                        self.draw_rect(px + 3, py + 4, 10, 2, [230, 165, 45, 255]);
+                        self.draw_rect(px + 3, py + 7, 8, 1, [60, 82, 122, 255]);
+                    }
                     _ => {}
                 }
             }
         }
 
-        if self.map_id == LEVEL_BRIDGE_ID {
-            self.render_bridge_overlay(cam_x, cam_y);
-        } else {
-            self.render_trainer(cam_x, cam_y);
+        match self.map_id.as_str() {
+            LEVEL_BRIDGE_ID => self.render_bridge_overlay(cam_x, cam_y),
+            LEVEL_COURTYARD_ID => self.render_courtyard_overlay(cam_x, cam_y),
+            _ => self.render_trainer(cam_x, cam_y),
         }
 
         // Pemain (kotak merah 12x12)
@@ -694,6 +1379,97 @@ impl GameEngine {
                     [255, 255, 255, 255],
                 );
             }
+        }
+
+        if self.map_id == LEVEL_COURTYARD_ID {
+            self.render_weather_overlay();
+        }
+    }
+
+    fn render_courtyard_overlay(&mut self, cam_x: i32, cam_y: i32) {
+        let nearby = self.get_nearby_interactable();
+        let bob = if (self.frame_tick / 18) % 2 == 0 { 0 } else { 1 };
+
+        // 1. Trainer Menara (biru + mahkota emas)
+        let tx = COURTYARD_TRAINER_POS.0.round() as i32 - cam_x;
+        let ty = COURTYARD_TRAINER_POS.1.round() as i32 - cam_y;
+        self.draw_rect(tx + 2, ty + 2, 12, 12, [45, 88, 220, 255]);
+        self.draw_rect(tx + 4, ty + 1, 8, 3, [245, 200, 75, 255]);
+        self.draw_rect(tx + 4, ty + 6, 2, 2, [255, 255, 255, 255]);
+        self.draw_rect(tx + 10, ty + 6, 2, 2, [255, 255, 255, 255]);
+
+        // 2. Slime liar di area rumput pelataran
+        for &(slime_id, wx, wy) in &WILD_SLIME_SPAWNS {
+            let sx = wx.round() as i32 - cam_x;
+            let sy = wy.round() as i32 - cam_y + bob;
+            let (body, highlight) = if slime_id == "slime_embun" {
+                ([62, 182, 232, 255], [180, 240, 255, 255])
+            } else {
+                ([86, 212, 154, 255], [198, 255, 224, 255])
+            };
+            // Bentuk tubuh slime membulat
+            self.draw_rect(sx + 3, sy + 5, 10, 8, body);
+            self.draw_rect(sx + 2, sy + 7, 12, 5, body);
+            self.draw_rect(sx + 5, sy + 3, 6, 2, body);
+            self.draw_rect(sx + 4, sy + 6, 3, 2, highlight);
+            // Mata slime
+            self.draw_rect(sx + 5, sy + 9, 2, 2, [26, 27, 38, 255]);
+            self.draw_rect(sx + 9, sy + 9, 2, 2, [26, 27, 38, 255]);
+
+            if self.owned_slimes.contains(&slime_id) {
+                // Penanda kecil bahwa spesies ini sudah masuk koleksi
+                self.draw_rect(sx + 6, sy, 4, 2, [245, 210, 80, 255]);
+            }
+        }
+
+        // 3. Indikator tombol 'E' di atas objek terdekat
+        match nearby.as_str() {
+            "sign" => {
+                let sx = COURTYARD_SIGN_POS.0.round() as i32 - cam_x;
+                let sy = COURTYARD_SIGN_POS.1.round() as i32 - cam_y;
+                self.draw_prompt_badge(sx, sy);
+            }
+            "trainer" => self.draw_prompt_badge(tx, ty),
+            other => {
+                if let Some(wild_id) = other.strip_prefix("wild:") {
+                    if let Some(&(_, wx, wy)) =
+                        WILD_SLIME_SPAWNS.iter().find(|&&(id, _, _)| id == wild_id)
+                    {
+                        let sx = wx.round() as i32 - cam_x;
+                        let sy = wy.round() as i32 - cam_y;
+                        self.draw_prompt_badge(sx, sy);
+                    }
+                }
+            }
+        }
+    }
+
+    fn render_weather_overlay(&mut self) {
+        match self.current_weather.as_str() {
+            "Cerah" => {
+                self.tint_screen(8, 6, -4);
+                // Ikon matahari kecil di sudut kanan atas
+                self.draw_rect(222, 4, 8, 8, [255, 220, 80, 255]);
+                self.draw_rect(224, 2, 4, 12, [255, 235, 130, 255]);
+                self.draw_rect(220, 6, 12, 4, [255, 235, 130, 255]);
+            }
+            "Berawan" => {
+                self.tint_screen(-12, -10, -4);
+                // Ikon awan di sudut kanan atas
+                self.draw_rect(214, 6, 18, 6, [215, 222, 236, 255]);
+                self.draw_rect(218, 3, 10, 4, [232, 238, 248, 255]);
+            }
+            "Hujan" => {
+                self.tint_screen(-22, -16, 14);
+                // Tetes hujan animasi diagonal
+                let offset = (self.frame_tick * 3) as i32;
+                for i in 0..28 {
+                    let rx = ((i * 29 + offset) % (WIDTH as i32)).abs();
+                    let ry = ((i * 19 + offset * 2) % (HEIGHT as i32)).abs();
+                    self.draw_rect(rx, ry, 1, 5, [155, 215, 255, 255]);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -793,7 +1569,6 @@ impl GameEngine {
                         self.draw_rect(sx - 4, sy - 4, 9, 9, [70, 235, 120, 255]);
                         self.draw_rect(sx - 2, sy - 2, 5, 5, [255, 255, 255, 255]);
                     } else {
-                        // Tanda silang merah/oranye menandakan titik meleset dari bendera (4, 2)
                         let miss = [255, 70, 70, 255];
                         for d in -3..=3 {
                             self.draw_rect(sx + d, sy + d, 2, 2, miss);
@@ -854,16 +1629,14 @@ mod tests {
     fn river_blocks_until_bridge_opens_and_items_can_be_picked_up() {
         let mut engine = GameEngine::new(64.0, 48.0, LEVEL_BRIDGE_ID, false, &[]);
         engine.update();
-        assert_eq!(engine.get_vector_ids(), vec![0]); // Item A di (64, 48) langsung terpungut
+        assert_eq!(engine.get_vector_ids(), vec![0]);
 
-        // Jembatan belum terbuka: tile jembatan (kolom 11, baris 7 -> x=176, y=112) padat
         assert!(engine.is_solid(180.0, 120.0));
 
-        // Setelah jembatan dibuka, tile jembatan bisa dilalui sampai tepi timur
         engine.collected_vectors = [true; 4];
         engine.try_build_bridge(2, 3, 3.0, 1.0);
         assert!(!engine.is_solid(180.0, 120.0));
-        assert!(engine.is_solid(180.0, 40.0)); // Air sungai di luar jembatan tetap padat
+        assert!(engine.is_solid(180.0, 40.0));
 
         let east_engine = GameEngine::new(256.0, 112.0, LEVEL_BRIDGE_ID, true, &[2, 3]);
         assert!(east_engine.is_on_east_bank());
@@ -871,16 +1644,101 @@ mod tests {
 
     #[test]
     fn wind_zone_and_level_switching_work() {
-        // Wind Zone (tile 3) di baris 8, kolom 5 (x=80, y=128) mendorong +0.3 px/frame ke kanan
         let mut engine = GameEngine::new(80.0, 128.0, LEVEL_VALLEY_ID, false, &[]);
         engine.update();
         assert!((engine.get_pos_x() - 80.3).abs() < 1e-4);
         assert!((engine.get_pos_y() - 128.0).abs() < 1e-4);
 
-        // Perpindahan level ke Lantai 2 memakai spawn (32, 112)
         engine.set_level(LEVEL_BRIDGE_ID);
         assert_eq!(engine.get_map_id(), LEVEL_BRIDGE_ID);
         assert!((engine.get_pos_x() - 32.0).abs() < 1e-4);
         assert!((engine.get_pos_y() - 112.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn courtyard_trainer_duel_matches_classroom_markov_steps() {
+        let mut engine = GameEngine::new(160.0, 48.0, LEVEL_COURTYARD_ID, false, &[]);
+        assert_eq!(engine.get_nearby_interactable(), "trainer");
+        assert!(engine.set_active_slime("slime_bara"));
+
+        let start: serde_json::Value =
+            serde_json::from_str(&engine.interact("duel-test-1")).unwrap();
+        assert_eq!(start["ok"], true);
+        assert_eq!(start["kind"], "battle_start");
+        assert_eq!(start["p_attack"], 1.0);
+        assert_eq!(start["p_defend"], 0.0);
+
+        // Giliran 1: x(1) = P * x(0) = (0.8, 0.2), stasioner pi = (0.6, 0.4)
+        let turn1: serde_json::Value = serde_json::from_str(&engine.battle_step("attack")).unwrap();
+        assert_eq!(turn1["ok"], true);
+        assert_eq!(turn1["turn_no"], 1);
+        assert!((turn1["p_attack"].as_f64().unwrap() - 0.8).abs() < 1e-12);
+        assert!((turn1["p_defend"].as_f64().unwrap() - 0.2).abs() < 1e-12);
+        assert!((turn1["stationary_attack"].as_f64().unwrap() - 0.6).abs() < 1e-12);
+        assert!((turn1["stationary_defend"].as_f64().unwrap() - 0.4).abs() < 1e-12);
+        assert!(matches!(
+            turn1["enemy_action"].as_str(),
+            Some("Serang" | "Bertahan")
+        ));
+
+        // Giliran 2: x(2) = P * x(1) = (0.7, 0.3)
+        let turn2: serde_json::Value = serde_json::from_str(&engine.battle_step("defend")).unwrap();
+        assert_eq!(turn2["ok"], true);
+        assert_eq!(turn2["turn_no"], 2);
+        assert!((turn2["p_attack"].as_f64().unwrap() - 0.7).abs() < 1e-12);
+        assert!((turn2["p_defend"].as_f64().unwrap() - 0.3).abs() < 1e-12);
+    }
+
+    #[test]
+    fn wild_slime_catch_requires_alive_and_at_most_half_max_hp() {
+        let mut engine = GameEngine::new(160.0, 112.0, LEVEL_COURTYARD_ID, false, &[]);
+        assert_eq!(engine.get_nearby_interactable(), "wild:slime_embun");
+        engine.interact("wild-test-1");
+
+        // HP penuh (36/36): tangkap harus ditolak
+        let too_high: serde_json::Value =
+            serde_json::from_str(&engine.battle_step("catch")).unwrap();
+        assert_eq!(too_high["ok"], false);
+        assert!(!engine.get_owned_slime_ids_csv().contains("slime_embun"));
+
+        // Serang sampai HP <= 18 dan masih hidup
+        let mut catchable = false;
+        for _ in 0..5 {
+            let step: serde_json::Value =
+                serde_json::from_str(&engine.battle_step("attack")).unwrap();
+            assert_eq!(step["ok"], true);
+            if step["catchable"] == true {
+                catchable = true;
+                break;
+            }
+        }
+        assert!(catchable, "Slime Embun harus masuk rentang HP <= 50%");
+
+        let caught: serde_json::Value =
+            serde_json::from_str(&engine.battle_step("catch")).unwrap();
+        assert_eq!(caught["ok"], true);
+        assert_eq!(caught["outcome"], "caught");
+        assert_eq!(caught["caught_slime_id"], "slime_embun");
+        assert!(engine.get_owned_slime_ids_csv().contains("slime_embun"));
+    }
+
+    #[test]
+    fn courtyard_sign_and_weather_markov_chain_work() {
+        let mut engine = GameEngine::new(64.0, 48.0, LEVEL_COURTYARD_ID, false, &[]);
+        assert_eq!(engine.get_nearby_interactable(), "sign");
+
+        let sign: serde_json::Value = serde_json::from_str(&engine.interact("")).unwrap();
+        assert_eq!(sign["ok"], true);
+        assert_eq!(sign["kind"], "sign");
+        assert!(sign["title"].as_str().unwrap().contains("JTK POLBAN"));
+
+        assert_eq!(engine.get_weather(), "Cerah");
+        let w1: serde_json::Value = serde_json::from_str(&engine.advance_weather()).unwrap();
+        let sum = w1["p_cerah"].as_f64().unwrap()
+            + w1["p_berawan"].as_f64().unwrap()
+            + w1["p_hujan"].as_f64().unwrap();
+        assert!((sum - 1.0).abs() < 1e-12);
+        assert!(WEATHERS.contains(&w1["current"].as_str().unwrap()));
+        assert_eq!(engine.get_weather(), w1["current"].as_str().unwrap());
     }
 }
