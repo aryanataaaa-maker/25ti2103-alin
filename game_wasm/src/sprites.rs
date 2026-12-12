@@ -47,19 +47,15 @@ pub const SLIME_ANGIN_IDLE: [Sprite16Frame; 2] = [
     include_bytes!("../../assets/sprites/slime_angin_1.rgba"),
 ];
 
-#[allow(dead_code)]
 pub const SIPIR_IDLE: Sprite16Frame = include_bytes!("../../assets/sprites/sipir_idle.rgba");
 
-#[allow(dead_code)]
 pub const SIPIR_WALK: [Sprite16Frame; 2] = [
     include_bytes!("../../assets/sprites/sipir_walk_0.rgba"),
     include_bytes!("../../assets/sprites/sipir_walk_1.rgba"),
 ];
 
-#[allow(dead_code)]
 pub const NAPI_SENIOR_IDLE: Sprite16Frame =
     include_bytes!("../../assets/sprites/napi_senior_idle.rgba");
 
-#[allow(dead_code)]
 pub const NAPI_SAKSI_IDLE: Sprite16Frame =
     include_bytes!("../../assets/sprites/napi_saksi_idle.rgba");
