@@ -25,6 +25,21 @@
     .modal-card h2 { margin: 0; font-size: 18px; letter-spacing: 1px; color: #f7768e; }
     .modal-card.victory h2 { color: #9ece6a; }
     .modal-card p { margin: 0; font-size: 12px; color: #c0caf5; line-height: 1.55; }
+    #dialogue-overlay { position: fixed; inset: 0; background: rgba(7, 8, 13, 0.72); display: none; justify-content: center; align-items: flex-end; z-index: 22; padding: 20px 16px 28px; }
+    #dialogue-overlay.visible { display: flex; }
+    .dialogue-card { max-width: 660px; width: 100%; background: #161822; border: 2px solid #73533d; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85); }
+    .dialogue-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #2e3348; padding-bottom: 6px; }
+    .dialogue-speaker { font-size: 13px; font-weight: bold; color: #e0af68; }
+    .dialogue-role { font-size: 11px; color: #a9b1d6; }
+    .dialogue-body { font-size: 12.5px; color: #e2e6f3; line-height: 1.55; min-height: 44px; }
+    .dialogue-item { display: none; padding: 5px 8px; border-radius: 5px; background: #1e3326; border: 1px solid #4c8c64; color: #9ece6a; font-size: 11px; font-weight: bold; }
+    .dialogue-item.visible { display: block; }
+    .obj-list { display: flex; flex-direction: column; gap: 5px; }
+    .obj-item { padding: 5px 8px; border-radius: 5px; background: #161722; border-left: 3px solid #565f89; font-size: 11px; color: #c0caf5; line-height: 1.35; }
+    .obj-item.done { border-left-color: #9ece6a; color: #9ece6a; text-decoration: line-through; opacity: 0.78; }
+    .obj-item.optional { border-left-color: #7dcfff; }
+    .badge-stealth { background: #1b2234; color: #7dcfff; }
+    .badge-alert { background: #3b1c26; color: #ff7a90; }
     #level-select { padding: 5px 8px; border-radius: 4px; border: 1px solid #565f89; background: #1a1b26; color: #c0caf5; font-family: monospace; font-size: 12px; cursor: pointer; }
     #level-select:disabled { opacity: 0.5; cursor: not-allowed; }
     .workspace { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 16px; padding: 12px 14px; min-height: 0; overflow-y: auto; }
@@ -112,8 +127,8 @@
 <body>
   <div id="login-box">
     <h3>Escape Nusakambangan — Vector Valley (Bab 3–5)</h3>
-    <p class="muted" style="max-width:340px;text-align:center;margin:0;">
-      Kabur dari Kompleks Penjara, lewati Hutan &amp; Rawa Jembatan Vektor, lalu capai Perahu di Pelataran Menara &amp; Pesisir sambil menghindari kawanan <strong>Kawuk</strong>.<br />
+    <p class="muted" style="max-width:360px;text-align:center;margin:0;">
+      Mulai dari <strong>Area 0 (Blok Isolasi Penjara)</strong>: bobol sel, hindari senter Sipir, lalu kabur melewati Hutan &amp; Rawa menuju Perahu di Pesisir sambil menghindari kawanan <strong>Kawuk</strong>.<br />
       Gunakan akun uji khusus praktikum (misalnya <strong>uji-sprint03</strong>).
     </p>
     <form id="login-form">
@@ -138,9 +153,27 @@
     </div>
   </div>
 
+  <div id="dialogue-overlay" role="dialog" aria-modal="true" aria-label="Dialog Prolog Penjara">
+    <div class="dialogue-card">
+      <div class="dialogue-head">
+        <div>
+          <div id="dialogue-speaker" class="dialogue-speaker">Pak Darma</div>
+          <div id="dialogue-role" class="dialogue-role">Tahanan Senior — Sel 02</div>
+        </div>
+        <span id="dialogue-page" class="badge badge-locked">1 / 1</span>
+      </div>
+      <div id="dialogue-body" class="dialogue-body"></div>
+      <div id="dialogue-item" class="dialogue-item"></div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button id="btn-dialogue-next" class="action-btn" style="background:#e0af68;color:#1a1b26;" type="button">Lanjut (E / Spasi)</button>
+        <button id="btn-dialogue-close" class="action-btn btn-secondary" type="button">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <div id="escape-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Berhasil Kabur">
     <div class="modal-card victory">
-      <h2>⛵ BERHASIL KABUR DARI NUSAKAMBANGAN!</h2>
+      <h2 id="escape-title">⛵ BERHASIL KABUR DARI NUSAKAMBANGAN!</h2>
       <p id="escape-msg">
         Perahu kayu melaju menembus ombak gelap meninggalkan Pulau Nusakambangan, jeruji besi, dan perburuan kawanan Kawuk.
       </p>
@@ -160,7 +193,8 @@
       <span id="save-msg"></span>
       <button id="btn-audio" class="action-btn" type="button" title="Aktifkan/Matikan Audio Horor">🔇 Audio</button>
       <select id="level-select" aria-label="Pilih Area / Lantai" disabled>
-        <option value="vector_valley">Area 1: Kompleks Penjara (Bab 3 - Vector Valley)</option>
+        <option value="prison_block">Area 0: Prolog Penjara (Blok Isolasi)</option>
+        <option value="vector_valley">Area 1: Kompleks Penjara Luar (Bab 3 - Vector Valley)</option>
         <option value="vector_bridge">Area 2: Hutan &amp; Rawa Jembatan (Bab 4 - Jembatan Vektor)</option>
         <option value="tower_courtyard">Area 3: Pelataran Menara &amp; Pesisir (Bab 5 - Rantai Markov)</option>
       </select>
@@ -173,6 +207,37 @@
       <canvas id="gba" width="240" height="160"></canvas>
       <p id="hud">Login untuk mulai bermain.</p>
     </div>
+
+    <!-- Panel Area 0: Prolog Blok Isolasi Penjara Nusakambangan -->
+    <aside id="prison-panel" class="side-panel" aria-label="Panel Prolog Penjara">
+      <div class="panel-header">
+        <h4>Prolog: Blok Isolasi Penjara</h4>
+        <span id="stealth-badge" class="badge badge-stealth">🕶️ Aman</span>
+      </div>
+
+      <div class="target-note">
+        Anda dijebak dan masuk <strong>Daftar Pemindahan Tengah Malam</strong>. Hindari sorotan senter Sipir Patroli (Bab 3.2, <em>dot product</em>), manfaatkan ceruk bayangan gelap, dan bobol Gerbang Blok Timur!
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Objektif Pelarian Penjara</span>
+          <span class="muted">Tekan E</span>
+        </div>
+        <div id="prison-obj-list" class="obj-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Inventori Prolog &amp; Status Blok</span>
+        </div>
+        <div id="prison-inv-list" class="inv-grid"></div>
+      </div>
+
+      <button id="btn-prison-interact" class="action-btn btn-interact" type="button" disabled>
+        Dekati NPC / Pintu / Objek (E)
+      </button>
+    </aside>
 
     <!-- Panel Lantai 2: Jembatan Vektor (Bab 4) -->
     <aside id="bridge-panel" class="side-panel" aria-label="Panel Jembatan Vektor">
@@ -458,7 +523,9 @@
       hpStatEl.classList.remove('danger');
       gameoverOverlay.classList.remove('visible');
       escapeOverlay.classList.remove('visible');
+      DialogueUI.close();
       HorrorAudio.mute();
+      prisonPanel.classList.remove('visible');
       bridgePanel.classList.remove('visible');
       courtyardPanel.classList.remove('visible');
       levelSelect.disabled = true;
@@ -607,7 +674,29 @@
       }
     }
 
-    function updateNearbyButton(nearby) {
+    function updateNearbyButton(nearby, mapId = '') {
+      if (mapId === 'prison_block') {
+        const labels = {
+          wall_note: '📝 Baca Coretan Dinding Sel 01 (Tekan E)',
+          darma: '🗣️ Bicara dengan Pak Darma — Sel 02 (Tekan E)',
+          cell_door: '🔓 Buka Pintu Jeruji Sel 01 (Tekan E)',
+          saksi: '🗣️ Bicara dengan Napi Saksi — Sel 03 (Tekan E)',
+          claw_marks: '🐾 Periksa Bekas Cakaran Dinding Utara (Tekan E)',
+          generator: '⚡ Sakelar Generator Cadangan Selatan (Tekan E)',
+          evidence: '📂 Ambil Berkas Bukti & Daftar Pemindahan (Tekan E)',
+          keycard: '💳 Ambil Kartu Akses Sipir (Tekan E)',
+          gate_panel: '🚪 Aktifkan Panel Gerbang Blok Timur (Tekan E)',
+        };
+        if (labels[nearby]) {
+          prisonInteractBtn.disabled = false;
+          prisonInteractBtn.textContent = labels[nearby];
+        } else {
+          prisonInteractBtn.disabled = true;
+          prisonInteractBtn.textContent = 'Dekati NPC / Pintu / Objek (E)';
+        }
+        return;
+      }
+
       if (nearby === 'sign') {
         interactBtn.disabled = false;
         interactBtn.textContent = '📋 Baca Papan JTK POLBAN (Tekan E)';
@@ -626,6 +715,47 @@
         interactBtn.disabled = true;
         interactBtn.textContent = 'Dekati Papan JTK / Trainer / Slime / Perahu (E)';
       }
+    }
+
+    function renderPrisonPanelUI(state, spotted) {
+      if (!state) return;
+      if (spotted) {
+        stealthBadge.textContent = '🚨 TERDETEKSI SIPIR!';
+        stealthBadge.className = 'badge badge-alert';
+      } else if (state.in_shadow) {
+        stealthBadge.textContent = '🌑 Tersembunyi di Bayangan';
+        stealthBadge.className = 'badge badge-open';
+      } else if (state.generator_off) {
+        stealthBadge.textContent = '⚡ Lampu Redup (Stealth+)';
+        stealthBadge.className = 'badge badge-stealth';
+      } else {
+        stealthBadge.textContent = '🕶️ Waspada Senter Sipir';
+        stealthBadge.className = 'badge badge-stealth';
+      }
+
+      const objectives = [
+        { done: state.has_lockpick, text: 'Bicara dengan Pak Darma di jeruji bawah Sel 01 (dapatkan Kawat Kunci)' },
+        { done: state.cell_unlocked, text: 'Buka pintu jeruji kanan Sel 01 dengan Kawat Kunci' },
+        { done: state.has_keycard, text: 'Menyelinap ke Pos Jaga Timur Laut & ambil Kartu Akses Sipir' },
+        { done: state.has_evidence, optional: true, text: '(Opsional) Ambil Berkas Bukti di Ruang Arsip untuk True Ending' },
+        { done: state.gate_unlocked, text: 'Aktifkan Panel Gerbang Blok Timur lalu lewati gerbang menuju Area 1' },
+      ];
+      prisonObjList.innerHTML = objectives
+        .map((o) => {
+          const cls = `obj-item${o.done ? ' done' : ''}${o.optional && !o.done ? ' optional' : ''}`;
+          return `<div class="${cls}">${o.done ? '✓' : '☐'} ${o.text}</div>`;
+        })
+        .join('');
+
+      const inv = [
+        { has: state.has_lockpick, label: '🔑 Kawat Kunci' },
+        { has: state.has_keycard, label: '💳 Kartu Akses' },
+        { has: state.has_evidence, label: '📂 Berkas Bukti' },
+        { has: state.generator_off, label: '⚡ Lampu Redup' },
+      ];
+      prisonInvList.innerHTML = inv
+        .map((item) => `<div class="inv-chip${item.has ? ' collected' : ''}">${item.has ? '✓ ' : ''}${item.label}</div>`)
+        .join('');
     }
 
     function syncVectorUI(vectorIds) {
@@ -682,6 +812,7 @@
     }
 
     function syncLevelAndPanelsUI(mapId, bridgeOpen) {
+      prisonPanel.classList.toggle('visible', mapId === 'prison_block');
       bridgePanel.classList.toggle('visible', mapId === 'vector_bridge');
       courtyardPanel.classList.toggle('visible', mapId === 'tower_courtyard');
       if (levelSelect.value !== mapId) {
@@ -704,7 +835,9 @@
     }
 
     async function handleInteract() {
-      if (!engine || engine.get_map_id() !== 'tower_courtyard' || engine.is_in_battle()) return;
+      if (!engine || engine.is_in_battle()) return;
+      const mapId = engine.get_map_id();
+      if (mapId !== 'tower_courtyard' && mapId !== 'prison_block') return;
       const nearby = engine.get_nearby_interactable();
       const prefix = nearby === 'trainer' ? 'duel-trainer' : 'wild-slime';
       const raw = engine.interact(makeBattleId(prefix));
@@ -715,12 +848,21 @@
         hudEl.textContent = res.error || 'Tidak ada objek di dekat pemain.';
         return;
       }
+      if (res.kind === 'dialogue') {
+        mask = 0;
+        DialogueUI.open(res.speaker, res.role, res.pages, res.item_gained);
+        return;
+      }
       if (res.kind === 'escape') {
         signBox.classList.remove('visible');
         mask = 0;
+        escapeTitleEl.textContent = res.true_ending
+          ? `🏆 ${res.title}`
+          : `⛵ ${res.title}`;
         escapeMsgEl.textContent = res.message;
         escapeSummaryEl.textContent =
-          `Terdeteksi Kawuk: ${spottedCount}x · Vektor: ${engine.get_vector_ids().length}/4 · ` +
+          `Ending: ${res.true_ending ? 'TRUE ENDING (Berkas Bukti Terbawa)' : 'Standard Escape'} · ` +
+          `Terdeteksi: ${spottedCount}x · Vektor: ${engine.get_vector_ids().length}/4 · ` +
           `Koleksi Slime: ${currentCatches.length} · Cuaca Pulau: ${engine.get_weather()}`;
         escapeOverlay.classList.add('visible');
         return;
@@ -817,6 +959,16 @@
 
     window.addEventListener('keydown', (e) => {
       if (!engine || isTypingElement(e.target)) return;
+      if (DialogueUI.isOpen()) {
+        if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          DialogueUI.advance();
+        } else if (e.code === 'Escape') {
+          e.preventDefault();
+          DialogueUI.close();
+        }
+        return;
+      }
       if (e.code === 'KeyE') {
         e.preventDefault();
         handleInteract();
@@ -861,6 +1013,7 @@
       signBox.classList.remove('visible');
       gameoverOverlay.classList.remove('visible');
       escapeOverlay.classList.remove('visible');
+      DialogueUI.close();
       mask = 0;
       levelSelect.blur();
     });
@@ -935,11 +1088,85 @@
       syncLevelAndPanelsUI(engine.get_map_id(), engine.is_bridge_open());
     });
 
+    const prisonPanel = document.getElementById('prison-panel');
+    const stealthBadge = document.getElementById('stealth-badge');
+    const prisonObjList = document.getElementById('prison-obj-list');
+    const prisonInvList = document.getElementById('prison-inv-list');
+    const prisonInteractBtn = document.getElementById('btn-prison-interact');
+
+    const dialogueOverlay = document.getElementById('dialogue-overlay');
+    const dialogueSpeakerEl = document.getElementById('dialogue-speaker');
+    const dialogueRoleEl = document.getElementById('dialogue-role');
+    const dialoguePageEl = document.getElementById('dialogue-page');
+    const dialogueBodyEl = document.getElementById('dialogue-body');
+    const dialogueItemEl = document.getElementById('dialogue-item');
+    const dialogueNextBtn = document.getElementById('btn-dialogue-next');
+    const dialogueCloseBtn = document.getElementById('btn-dialogue-close');
+
+    const DialogueUI = (() => {
+      let pages = [];
+      let idx = 0;
+      let itemGained = null;
+
+      function renderPage() {
+        dialoguePageEl.textContent = `${idx + 1} / ${pages.length}`;
+        dialogueBodyEl.textContent = pages[idx] || '';
+        const isLast = idx >= pages.length - 1;
+        dialogueNextBtn.textContent = isLast ? 'Selesai (E / Spasi)' : 'Lanjut (E / Spasi)';
+        if (isLast && itemGained) {
+          dialogueItemEl.textContent = `🎒 Item Diperoleh: ${itemGained}`;
+          dialogueItemEl.classList.add('visible');
+        } else {
+          dialogueItemEl.classList.remove('visible');
+        }
+      }
+
+      function open(speaker, role, pageList, gained = null) {
+        pages = Array.isArray(pageList) && pageList.length > 0 ? pageList : ['...'];
+        idx = 0;
+        itemGained = gained || null;
+        dialogueSpeakerEl.textContent = speaker || 'Narasi';
+        dialogueRoleEl.textContent = role || '';
+        renderPage();
+        dialogueOverlay.classList.add('visible');
+        if (engine) engine.set_dialogue_paused(true);
+      }
+
+      function close() {
+        dialogueOverlay.classList.remove('visible');
+        pages = [];
+        idx = 0;
+        itemGained = null;
+        if (engine) engine.set_dialogue_paused(false);
+      }
+
+      function advance() {
+        if (idx + 1 < pages.length) {
+          idx += 1;
+          renderPage();
+        } else {
+          close();
+        }
+      }
+
+      return {
+        open,
+        close,
+        advance,
+        isOpen() { return dialogueOverlay.classList.contains('visible'); },
+      };
+    })();
+
+    prisonInteractBtn.addEventListener('click', () => handleInteract());
+    dialogueNextBtn.addEventListener('click', () => DialogueUI.advance());
+    dialogueCloseBtn.addEventListener('click', () => DialogueUI.close());
+
     const hpStatEl = document.getElementById('hp-stat');
     const audioBtn = document.getElementById('btn-audio');
     const gameoverOverlay = document.getElementById('gameover-overlay');
     const respawnBtn = document.getElementById('btn-respawn');
     const escapeOverlay = document.getElementById('escape-overlay');
+    const escapeTitleEl = document.getElementById('escape-title');
     const escapeMsgEl = document.getElementById('escape-msg');
     const escapeSummaryEl = document.getElementById('escape-summary');
     const escapeSaveBtn = document.getElementById('btn-escape-save');
@@ -1050,6 +1277,14 @@
           // Langkah kaki (lebih berat di lumpur)
           playTone(inMud ? 95 : 155, inMud ? 52 : 85, 0.055, 0.08, 'triangle');
         }
+        if (maskBits & 16) {
+          // Klik gembok / kartu akses / sakelar generator
+          playTone(620, 920, 0.09, 0.22, 'square');
+        }
+        if (maskBits & 32) {
+          // Sirine / peluit peringatan penjara
+          playTone(740, 520, 0.38, 0.28, 'sawtooth');
+        }
       }
 
       function updateAtmosphere(weather, nearestKawukDist) {
@@ -1117,7 +1352,7 @@
 
         let wasmMod;
         try {
-          wasmMod = await import('./pkg/game_wasm.js?v=escape-nusakambangan-2');
+          wasmMod = await import('./pkg/game_wasm.js?v=escape-nusakambangan-3');
         } catch (impErr) {
           loginErr.textContent = 'WASM belum dikompilasi. Jalankan: cd game_wasm && wasm-pack build --target web --out-dir ../public/pkg';
           console.error(impErr);
@@ -1125,9 +1360,9 @@
         }
 
         const wasm = await wasmMod.default({
-          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=escape-nusakambangan-2', import.meta.url),
+          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=escape-nusakambangan-3', import.meta.url),
         });
-        const initialMap = data.map_id || 'vector_valley';
+        const initialMap = data.map_id || 'prison_block';
         const initialBridge = Boolean(data.bridge_open);
         const initialVectors = Array.isArray(data.vector_ids) ? data.vector_ids : [];
         const initialWeather = data.current_weather || 'Cerah';
@@ -1174,16 +1409,39 @@
         loginBox.style.display = 'none';
         gameoverOverlay.classList.remove('visible');
         escapeOverlay.classList.remove('visible');
+        DialogueUI.close();
         saveBtn.disabled = false;
         levelSelect.disabled = false;
         HorrorAudio.enableIfDefault();
+        if (initialMap === 'prison_block') {
+          DialogueUI.open(
+            'Prolog — Blok Isolasi Tua Nusakambangan',
+            'Malam Badai di Sel 01',
+            [
+              'Anda dijebak atas tuduhan yang tak pernah Anda lakukan dan dibuang ke Blok Isolasi Tua Pulau Nusakambangan.',
+              'Barusan petir menyambar gardu luar—listrik penjara melemah. Terdengar bisikan mendesak dari tahanan di jeruji bawah Sel 01... Dekati jeruji bawah dan tekan E.',
+            ],
+          );
+        }
 
         const ctx = document.getElementById('gba').getContext('2d');
+        let lastPrisonStateStr = null;
 
         function loop() {
           try {
             engine.set_input(mask);
             engine.update();
+
+            if (engine.consume_prison_escaped_notice()) {
+              DialogueUI.open(
+                'Berhasil Keluar dari Blok Isolasi!',
+                'Transisi menuju Area 1 — Pinggiran Hutan',
+                [
+                  'Sirine Blok Isolasi meraung di belakangmu! Anda berhasil menembus gerbang besi penjara ke halaman luar yang dingin dan berkabut.',
+                  'Namun dari balik pepohonan gelap terdengar geraman rendah dan langkah berat... kawanan Kawuk telah mencium jejakmu! Lari menuju tangga kanan atas menuju Area 2!',
+                ],
+              );
+            }
 
             const mapId = engine.get_map_id();
             const bridgeOpen = engine.is_bridge_open();
@@ -1193,6 +1451,7 @@
             const survivalHp = engine.get_survival_hp();
             const survivalMaxHp = engine.get_survival_max_hp();
             const inMud = engine.is_in_mud();
+            const inShadow = engine.is_in_shadow();
             const nearestDist = engine.get_nearest_kawuk_dist();
 
             if (vectorKey !== lastVectorKey) {
@@ -1202,11 +1461,12 @@
             if (mapId !== lastMapId || bridgeOpen !== lastBridgeOpen) {
               lastMapId = mapId;
               lastBridgeOpen = bridgeOpen;
+              lastNearby = null;
               syncLevelAndPanelsUI(mapId, bridgeOpen);
             }
             if (nearby !== lastNearby) {
               lastNearby = nearby;
-              updateNearbyButton(nearby);
+              updateNearbyButton(nearby, mapId);
             }
 
             const spotted = engine.is_spotted();
@@ -1216,7 +1476,16 @@
             }
             wasSpotted = spotted;
 
-            const isSurvivalArea = mapId === 'vector_valley' || mapId === 'vector_bridge';
+            if (mapId === 'prison_block') {
+              const prisonJson = engine.get_prison_state_json();
+              const stateKey = `${prisonJson}|${spotted}`;
+              if (stateKey !== lastPrisonStateStr) {
+                lastPrisonStateStr = stateKey;
+                renderPrisonPanelUI(JSON.parse(prisonJson), spotted);
+              }
+            }
+
+            const isSurvivalArea = mapId === 'prison_block' || mapId === 'vector_valley' || mapId === 'vector_bridge';
             hpStatEl.classList.toggle('visible', isSurvivalArea);
             if (isSurvivalArea) {
               hpStatEl.textContent = `❤️ HP ${survivalHp}/${survivalMaxHp}`;
@@ -1228,21 +1497,58 @@
 
             const audioEvents = engine.consume_audio_events();
             HorrorAudio.playEvents(audioEvents, inMud);
-            HorrorAudio.updateAtmosphere(engine.get_weather(), nearestDist);
+            HorrorAudio.updateAtmosphere(mapId === 'prison_block' ? 'Berawan' : engine.get_weather(), nearestDist);
 
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
 
-            const floorLabel = mapId === 'tower_courtyard'
-              ? 'Area 3: Pelataran Menara & Pesisir'
-              : mapId === 'vector_bridge'
-                ? 'Area 2: Hutan & Rawa Jembatan'
-                : 'Area 1: Kompleks Penjara';
+            const floorLabel = mapId === 'prison_block'
+              ? 'Area 0: Blok Isolasi Penjara'
+              : mapId === 'tower_courtyard'
+                ? 'Area 3: Pelataran Menara & Pesisir'
+                : mapId === 'vector_bridge'
+                  ? 'Area 2: Hutan & Rawa Jembatan'
+                  : 'Area 1: Kompleks Penjara Luar';
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
             const weatherLabel = engine.get_weather();
             statusEl.textContent = `ID: ${userId} | ${floorLabel} | Posisi: ${posText} | Cuaca: ${weatherLabel}`;
 
-            if (mapId === 'tower_courtyard') {
+            if (mapId === 'prison_block') {
+              if (spotted) {
+                hudEl.style.color = '#f7768e';
+                hudEl.textContent = '🚨 SOROTAN SENTER SIPIR! Cepat menghindar ke balik pilar atau ceruk bayangan gelap!';
+              } else if (nearby === 'darma') {
+                hudEl.style.color = '#e0af68';
+                hudEl.textContent = '🗣️ Tekan E untuk berbicara dengan Pak Darma di balik jeruji Sel 02.';
+              } else if (nearby === 'cell_door') {
+                hudEl.style.color = '#e0af68';
+                hudEl.textContent = '🔓 Tekan E untuk membuka Pintu Jeruji Sel 01.';
+              } else if (nearby === 'saksi') {
+                hudEl.style.color = '#7dcfff';
+                hudEl.textContent = '🗣️ Tekan E untuk berbicara dengan Napi Saksi di Sel 03.';
+              } else if (nearby === 'wall_note' || nearby === 'claw_marks') {
+                hudEl.style.color = '#e0af68';
+                hudEl.textContent = '📝 Tekan E untuk memeriksa jejak & catatan di dinding blok penjara.';
+              } else if (nearby === 'generator') {
+                hudEl.style.color = '#9ece6a';
+                hudEl.textContent = '⚡ Tekan E untuk mematikan/menyalakan Generator Lampu Koridor.';
+              } else if (nearby === 'evidence') {
+                hudEl.style.color = '#9ece6a';
+                hudEl.textContent = '📂 Tekan E untuk mengambil Berkas Daftar Pemindahan & Bukti Kasus (True Ending)!';
+              } else if (nearby === 'keycard') {
+                hudEl.style.color = '#7dcfff';
+                hudEl.textContent = '💳 Tekan E untuk mengambil Kartu Akses Sipir dari meja Pos Jaga!';
+              } else if (nearby === 'gate_panel') {
+                hudEl.style.color = '#9ece6a';
+                hudEl.textContent = '🚪 Tekan E untuk mengaktifkan Panel Gerbang Blok Timur menuju Area 1!';
+              } else if (inShadow) {
+                hudEl.style.color = '#7dcfff';
+                hudEl.textContent = '🌑 Tersembunyi di ceruk bayangan gelap — diam sejenak hingga senter Sipir melintas.';
+              } else {
+                hudEl.style.color = '#a9b1d6';
+                hudEl.textContent = 'Area 0 (Blok Isolasi Penjara) | WASD/Panah | Tekan E untuk interaksi NPC/pintu/panel | Hindari senter Sipir.';
+              }
+            } else if (mapId === 'tower_courtyard') {
               if (engine.is_in_battle()) {
                 hudEl.style.color = '#e0af68';
                 hudEl.textContent = '⚔️ Pertarungan Rantai Markov sedang berlangsung. Pilih aksi pada panel kanan.';
