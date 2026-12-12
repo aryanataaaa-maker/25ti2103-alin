@@ -15,6 +15,10 @@ RGBA_DIR = ROOT / "assets" / "sprites"
 EXPECTED_SIZES = {
     "kawuk_": (24, 24),
     "tahanan_": (16, 16),
+    "perahu_": (24, 16),
+    "penjaga_": (16, 16),
+    "slime_embun_": (16, 16),
+    "slime_angin_": (16, 16),
 }
 
 
