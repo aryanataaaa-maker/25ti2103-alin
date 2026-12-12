@@ -12,7 +12,14 @@ pub struct Level {
     pub spawn_y: f32,
 }
 
-pub const LEVELS: [Level; 3] = [
+pub const LEVELS: [Level; 4] = [
+    Level {
+        id: "prison_block",
+        columns: 32,
+        rows: 22,
+        spawn_x: 32.0,
+        spawn_y: 112.0,
+    },
     Level {
         id: "vector_valley",
         columns: 15,
@@ -36,7 +43,7 @@ pub const LEVELS: [Level; 3] = [
     },
 ];
 
-pub const DEFAULT_LEVEL_ID: &str = "vector_valley";
+pub const DEFAULT_LEVEL_ID: &str = "prison_block";
 
 pub fn level(id: &str) -> Option<&'static Level> {
     LEVELS.iter().find(|level| level.id == id)

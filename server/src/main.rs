@@ -976,7 +976,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(user.map_id, "vector_valley");
+        assert_eq!(user.map_id, "prison_block");
         assert_eq!(user.current_weather, "Cerah");
         assert_eq!(user.catches.len(), 2);
 
