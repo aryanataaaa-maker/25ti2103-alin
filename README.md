@@ -224,4 +224,23 @@ $$
 - **Evolusi langkah:** dari distribusi awal $\mathbf{x}(0) = [1,\ 0]^T$, satu giliran menghasilkan $\mathbf{x}(1) = P\mathbf{x}(0) = [0{,}8,\ 0{,}2]^T$ (Serang 80%, Bertahan 20%), dan giliran kedua menghasilkan $\mathbf{x}(2) = P\mathbf{x}(1) = [0{,}7,\ 0{,}3]^T$.
 - **Hubungan distribusi stasioner dengan vektor eigen:** distribusi stasioner $\boldsymbol{\pi} = [0{,}6,\ 0{,}4]^T$ memenuhi persamaan titik tetap $P\boldsymbol{\pi} = \boldsymbol{\pi} = 1\cdot\boldsymbol{\pi}$ dengan $\pi_1 + \pi_2 = 1$. Dengan demikian, $\boldsymbol{\pi}$ merupakan **vektor eigen** dari matriks transisi $P$ yang berpadanan dengan **nilai eigen $\lambda = 1$** dan telah dinormalisasi agar jumlah komponennya bernilai 1.
 
+---
+
+## 11. Pengembangan *Escape Nusakambangan* (Branch `fatur`)
+
+Branch `fatur` mengembangkan tema horor *survival* **Escape Nusakambangan** di atas kerangka Vector Valley sambil **mempertahankan seluruh modul wajib Jobsheet Bab 3–5** (`linalg.rs`, `basis.rs`, `markov.rs`, `slimes.rs`, `world.rs`, seluruh uji unit, skema migrasi SQLite `01`–`03`, serta port default `43104`):
+
+- **Alur Pelarian 3 Area (Mulai dari Area 1):** akun baru memulai permainan dari **Area 1 (`vector_valley` — Kompleks Penjara & Pinggiran Hutan)**, lalu menuju **Area 2 (`vector_bridge` — Hutan Lebat & Rawa Jembatan)** lewat tangga kanan atas, dan menyeberangi jembatan basis linear menuju **Area 3 (`tower_courtyard` — Pelataran Menara & Pesisir)** lewat portal tepi timur. Pemilih dropdown 3 area di *topbar* tetap tersedia untuk lompat langsung saat pengujian praktikum.
+- **Mekanik Kawuk Real-Time & Survival HP (Area 1 & Area 2):**
+  - Kawanan Kawuk berpatroli dan mendeteksi pemain memakai kerucut pandang hasil kali titik (`trainer_can_see`, Bab 3.2), lalu mengejar pemain menggunakan vektor arah ternormalisasi (`Vec2::normalize`) dan memberikan *damage* saat jarak kontak `< 18 px` hingga **Survival HP** (`100`) mencapai `0` (**Game Over** dengan tombol *Bangkit di Area Ini*).
+  - **Area 3 (`tower_courtyard`)** dijaga sebagai **Zona Tenang** tanpa serangan Kawuk agar pengujian Bab 5 (Papan JTK POLBAN, duel Rantai Markov dengan Trainer Menara, penangkapan Slime liar, dan transisi cuaca) berjalan mulus.
+- **Medan Rawa Berlumpur & Perahu Pelarian:**
+  - *Tile* rawa berlumpur (`tile 10`) di Area 2 memperlambat kecepatan gerak tahanan saat melintas.
+  - Perairan pesisir dan **Perahu Pelarian** di sisi timur Area 3 dapat diinteraksikan dengan tombol `E` untuk memicu akhir cerita **Berhasil Melarikan Diri dari Pulau Nusakambangan** tanpa menutup akses pengujian Bab 5.
+- **Atmosfer Horor, Cuaca Ekstrem, Aset Aseprite & Web Audio API:**
+  - Pencahayaan *vignette* dinamis mengikuti posisi pemain, menyempit saat **Berawan (Kabut Tebal)**, dan disertai kilatan petir berkala saat **Hujan**.
+  - Aset piksel baru dibuat melalui Aseprite (`assets/aseprite/perahu.aseprite`, `penjaga.aseprite`, `slime_embun.aseprite`, `slime_angin.aseprite`) melengkapi sprite `tahanan.aseprite` dan `kawuk.aseprite`, lalu dikonversi ke `.rgba` melalui `tools/png_to_rgba.py`.
+  - Latar suara horor prosedural berbasis **Web Audio API** (dengungan gelap, hujan/angin adaptif cuaca, detak jantung yang makin cepat saat Kawuk mendekat, geraman, petir, langkah lumpur, serta tombol *mute/unmute* di *topbar*).
+
+
 
