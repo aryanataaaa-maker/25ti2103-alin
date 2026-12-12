@@ -19,6 +19,9 @@ EXPECTED_SIZES = {
     "penjaga_": (16, 16),
     "slime_embun_": (16, 16),
     "slime_angin_": (16, 16),
+    "sipir_": (16, 16),
+    "napi_senior_": (16, 16),
+    "napi_saksi_": (16, 16),
 }
 
 
