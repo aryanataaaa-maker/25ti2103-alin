@@ -1480,19 +1480,41 @@ impl GameEngine {
         }
     }
 
+    fn blend_rect(&mut self, x: i32, y: i32, w: i32, h: i32, rgb: [u8; 3], alpha: u16) {
+        let inv = 255u16.saturating_sub(alpha);
+        for dy in 0..h {
+            let py = y + dy;
+            if py < 0 || py >= HEIGHT as i32 {
+                continue;
+            }
+            for dx in 0..w {
+                let px = x + dx;
+                if px < 0 || px >= WIDTH as i32 {
+                    continue;
+                }
+                let offset = (py as usize * WIDTH + px as usize) * 4;
+                for ch in 0..3 {
+                    let dst = u16::from(self.buffer[offset + ch]);
+                    let src = u16::from(rgb[ch]);
+                    self.buffer[offset + ch] = ((dst * inv + src * alpha) / 255) as u8;
+                }
+            }
+        }
+    }
+
     fn apply_lighting(&mut self, player_sx: i32, player_sy: i32) {
         let cx = (player_sx + 8).clamp(16, WIDTH as i32 - 16) as f32;
         let cy = (player_sy + 8).clamp(16, HEIGHT as i32 - 16) as f32;
         let is_fog = self.current_weather == "Berawan";
         let is_rain = self.current_weather == "Hujan";
         let (inner_r, outer_r, min_brightness) = if self.lightning_flash > 0 {
-            (180.0_f32, 300.0_f32, 0.92_f32)
+            (180.0_f32, 300.0_f32, 0.94_f32)
         } else if is_fog {
-            (38.0, 110.0, 0.16)
+            (68.0, 175.0, 0.56)
         } else if is_rain {
-            (46.0, 128.0, 0.18)
+            (74.0, 185.0, 0.58)
         } else {
-            (60.0, 148.0, 0.24)
+            (84.0, 196.0, 0.65)
         };
         let span = (outer_r - inner_r).max(1.0);
         let spotted = self.spotted;
@@ -1519,9 +1541,9 @@ impl GameEngine {
                     if self.lightning_flash > 0 {
                         let flash = if ch == 2 { 34 } else { 24 };
                         val = val.saturating_add(flash);
-                    } else if is_fog && smooth > 0.15 {
-                        // Kabut tebal abu-kebiruan di area luar jangkauan pandang
-                        let fog = (smooth * 30.0) as u8;
+                    } else if is_fog && smooth > 0.25 {
+                        // Kabut tipis kebiruan di tepi layar agar lingkungan sekitar tetap jelas
+                        let fog = (smooth * 12.0) as u8;
                         val = val.saturating_add(fog);
                     }
                     self.buffer[offset + ch] = val;
@@ -1810,13 +1832,12 @@ impl GameEngine {
                 }
             }
             "Berawan" => {
-                // Kabut tipis melayang + ikon awan
-                self.tint_screen(-6, -4, 0);
-                let drift = (self.frame_tick / 3) as i32;
-                for i in 0..5 {
-                    let fx = ((i * 57 + drift) % (WIDTH as i32 + 40)) - 30;
-                    let fy = 18 + i * 28;
-                    self.draw_rect(fx, fy, 34, 3, [120, 128, 138, 255]);
+                // Kabut tipis transparan melayang + ikon awan (tidak menutupi objek peta)
+                let drift = (self.frame_tick / 4) as i32;
+                for i in 0..4 {
+                    let fx = ((i * 67 + drift) % (WIDTH as i32 + 44)) - 34;
+                    let fy = 20 + i * 36;
+                    self.blend_rect(fx, fy, 38, 4, [155, 168, 184], 28);
                 }
                 self.draw_rect(214, 6, 18, 6, [185, 194, 208, 255]);
                 self.draw_rect(218, 3, 10, 4, [206, 214, 226, 255]);

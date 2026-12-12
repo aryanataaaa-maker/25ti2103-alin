@@ -1117,7 +1117,7 @@
 
         let wasmMod;
         try {
-          wasmMod = await import('./pkg/game_wasm.js?v=escape-nusakambangan-1');
+          wasmMod = await import('./pkg/game_wasm.js?v=escape-nusakambangan-2');
         } catch (impErr) {
           loginErr.textContent = 'WASM belum dikompilasi. Jalankan: cd game_wasm && wasm-pack build --target web --out-dir ../public/pkg';
           console.error(impErr);
@@ -1125,7 +1125,7 @@
         }
 
         const wasm = await wasmMod.default({
-          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=escape-nusakambangan-1', import.meta.url),
+          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=escape-nusakambangan-2', import.meta.url),
         });
         const initialMap = data.map_id || 'vector_valley';
         const initialBridge = Boolean(data.bridge_open);
