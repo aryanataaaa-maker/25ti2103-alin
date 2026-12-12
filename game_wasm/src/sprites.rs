@@ -3,9 +3,7 @@
 
 pub type KawukFrame = &'static [u8; 24 * 24 * 4];
 pub type TahananFrame = &'static [u8; 16 * 16 * 4];
-#[allow(dead_code)]
 pub type PerahuFrame = &'static [u8; 24 * 16 * 4];
-#[allow(dead_code)]
 pub type Sprite16Frame = &'static [u8; 16 * 16 * 4];
 
 pub const KAWUK_IDLE: [KawukFrame; 2] = [
@@ -32,22 +30,18 @@ pub const TAHANAN_WALK: [TahananFrame; 2] = [
     include_bytes!("../../assets/sprites/tahanan_walk_1.rgba"),
 ];
 
-#[allow(dead_code)]
 pub const PERAHU_IDLE: [PerahuFrame; 2] = [
     include_bytes!("../../assets/sprites/perahu_0.rgba"),
     include_bytes!("../../assets/sprites/perahu_1.rgba"),
 ];
 
-#[allow(dead_code)]
 pub const PENJAGA_IDLE: Sprite16Frame = include_bytes!("../../assets/sprites/penjaga_idle.rgba");
 
-#[allow(dead_code)]
 pub const SLIME_EMBUN_IDLE: [Sprite16Frame; 2] = [
     include_bytes!("../../assets/sprites/slime_embun_0.rgba"),
     include_bytes!("../../assets/sprites/slime_embun_1.rgba"),
 ];
 
-#[allow(dead_code)]
 pub const SLIME_ANGIN_IDLE: [Sprite16Frame; 2] = [
     include_bytes!("../../assets/sprites/slime_angin_0.rgba"),
     include_bytes!("../../assets/sprites/slime_angin_1.rgba"),

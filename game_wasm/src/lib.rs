@@ -9,7 +9,10 @@ mod world;
 use basis::{coordinates_in_basis, determinant, spans_plane};
 use linalg::{trainer_can_see, Vec2};
 use markov::{advance, sample, stationary, Distribution, Transition};
-use sprites::{KawukFrame, KAWUK_ATTACK, KAWUK_IDLE, KAWUK_WALK, TAHANAN_IDLE, TAHANAN_WALK};
+use sprites::{
+    KawukFrame, KAWUK_ATTACK, KAWUK_IDLE, KAWUK_WALK, PENJAGA_IDLE, PERAHU_IDLE, SLIME_ANGIN_IDLE,
+    SLIME_EMBUN_IDLE, TAHANAN_IDLE, TAHANAN_WALK,
+};
 use serde::{Deserialize, Serialize};
 use slimes::{slime_by_id, weather_index, DEFAULT_WEATHER, SLIME_CATALOG, WEATHERS};
 use vector_items::VECTOR_ITEMS;
@@ -43,10 +46,18 @@ const WEATHER_TRANSITION: Transition<3> = [
     [0.15, 0.30, 0.45],
 ];
 
+const AUDIO_HURT: u8 = 1 << 0;
+const AUDIO_THUNDER: u8 = 1 << 1;
+const AUDIO_SPOTTED: u8 = 1 << 2;
+const AUDIO_STEP: u8 = 1 << 3;
+
+const SURVIVAL_MAX_HP: i32 = 100;
+const KAWUK_DAMAGE: i32 = 15;
+
 // Tile legend:
-// 0 = Rumput, 1 = Dinding, 2 = Lantai Es, 3 = Wind Zone,
-// 4 = Portal/Tangga antar lantai, 5 = Sungai, 6 = Jembatan, 7 = Panel Jembatan,
-// 8 = Ubin Pelataran Menara, 9 = Papan JTK POLBAN
+// 0 = Rumput, 1 = Dinding/Tebing, 2 = Lantai Es/Lumut Licin, 3 = Wind Zone,
+// 4 = Portal/Tangga antar area, 5 = Sungai/Laut, 6 = Jembatan, 7 = Panel Jembatan,
+// 8 = Ubin Pelataran Menara, 9 = Papan JTK POLBAN, 10 = Rawa Berlumpur (melambat)
 const MAP_VALLEY: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 1],
@@ -60,43 +71,44 @@ const MAP_VALLEY: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
-// Lantai 2 (vector_bridge): 24 x 16 tile = 384 x 256 px
-// Tepi barat (kolom 1..10): spawn (32, 112), item vektor A-D, panel jembatan (7).
+// Area 2 (vector_bridge / Hutan, Rawa & Sungai Nusakambangan): 24 x 16 tile = 384 x 256 px
+// Tepi barat (kolom 1..10): spawn (32, 112), rawa lumpur (10), item vektor A-D, panel jembatan (7).
 // Sungai (kolom 11..14): tile 5 (air) dan tile 6 (jembatan di baris 7..8).
-// Tepi timur (kolom 15..22): bendera target (4, 2) dan area tujuan.
+// Tepi timur (kolom 15..22): bendera target (4, 2), rawa, dan portal ke Area 3 di (22, 7).
 const MAP_BRIDGE: [[u8; 24]; 16] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 10, 10, 10, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 10, 10, 10, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 6, 6, 6, 6, 0, 0, 0, 0, 0, 0, 0, 4, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 6, 6, 6, 6, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 6, 6, 6, 6, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
-    [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 10, 10, 10, 0, 0, 0, 0, 5, 5, 5, 5, 0, 10, 10, 10, 0, 0, 0, 0, 1],
+    [1, 0, 0, 0, 10, 10, 10, 0, 0, 0, 0, 5, 5, 5, 5, 0, 10, 10, 10, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 
-// Lantai 3 (tower_courtyard / Pelataran Menara): 15 x 10 tile = 240 x 160 px
+// Area 3 (tower_courtyard / Pelataran Menara & Pesisir Pelarian): 15 x 10 tile = 240 x 160 px
 // - (1, 1)  : Tangga portal ke lantai lain (tile 4)
 // - (4, 2)  : Papan JTK POLBAN (tile 9)
 // - (11, 3) : Trainer Menara (duel Rantai Markov)
 // - (6, 7)  : Slime Angin liar
 // - (11, 7) : Slime Embun liar
+// - (13, 5) : Dermaga Perahu Pelarian (tekan E untuk kabur dari Nusakambangan)
 const MAP_COURTYARD: [[u8; 15]; 10] = [
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     [1, 4, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1],
     [1, 8, 8, 8, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1],
     [1, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1],
-    [1, 8, 8, 0, 0, 8, 8, 8, 8, 8, 0, 0, 8, 8, 1],
-    [1, 8, 8, 0, 0, 8, 8, 8, 8, 8, 0, 0, 8, 8, 1],
-    [1, 8, 8, 8, 8, 0, 0, 0, 8, 8, 0, 0, 0, 8, 1],
+    [1, 8, 8, 0, 0, 8, 8, 8, 8, 8, 0, 0, 8, 5, 1],
+    [1, 8, 8, 0, 0, 8, 8, 8, 8, 8, 0, 0, 8, 5, 1],
+    [1, 8, 8, 8, 8, 0, 0, 0, 8, 8, 0, 0, 0, 5, 1],
     [1, 8, 8, 8, 8, 0, 0, 0, 8, 8, 0, 0, 0, 8, 1],
     [1, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 1],
     [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
@@ -105,6 +117,7 @@ const MAP_COURTYARD: [[u8; 15]; 10] = [
 // Posisi objek interaktif di Pelataran Menara (piksel dunia)
 const COURTYARD_SIGN_POS: (f32, f32) = (64.0, 32.0);
 const COURTYARD_TRAINER_POS: (f32, f32) = (176.0, 48.0);
+const COURTYARD_BOAT_POS: (f32, f32) = (200.0, 80.0);
 const WILD_SLIME_SPAWNS: [(&str, f32, f32); 2] = [
     ("slime_angin", 96.0, 112.0),
     ("slime_embun", 176.0, 112.0),
@@ -269,6 +282,63 @@ struct SignInfoResult {
 }
 
 #[derive(Serialize)]
+struct EscapeResult {
+    ok: bool,
+    kind: &'static str,
+    title: &'static str,
+    message: &'static str,
+}
+
+#[derive(Clone, Debug)]
+struct KawukEnemy {
+    pos: Vec2,
+    home: Vec2,
+    patrol_end: Vec2,
+    going_to_end: bool,
+    dir: Vec2,
+    alerted: bool,
+    attack_cooldown: u8,
+    attack_anim: u8,
+    is_primary: bool,
+}
+
+impl KawukEnemy {
+    fn new(home: (f32, f32), patrol_end: (f32, f32), dir: (f32, f32), is_primary: bool) -> Self {
+        Self {
+            pos: Vec2::new(home.0, home.1),
+            home: Vec2::new(home.0, home.1),
+            patrol_end: Vec2::new(patrol_end.0, patrol_end.1),
+            going_to_end: true,
+            dir: Vec2::new(dir.0, dir.1).normalize(),
+            alerted: false,
+            attack_cooldown: 0,
+            attack_anim: 0,
+            is_primary,
+        }
+    }
+}
+
+fn spawn_kawuks_for_level(map_id: &str) -> Vec<KawukEnemy> {
+    match map_id {
+        LEVEL_VALLEY_ID => vec![
+            // Kawuk utama di posisi awal Sprint 1 (176, 96) menghadap kiri
+            KawukEnemy::new((176.0, 96.0), (140.0, 96.0), (-1.0, 0.0), true),
+            // Kawanan Kawuk #2 berpatroli di koridor atas menuju pintu keluar penjara
+            KawukEnemy::new((176.0, 32.0), (128.0, 32.0), (-1.0, 0.0), false),
+        ],
+        LEVEL_BRIDGE_ID => vec![
+            // Kawuk rawa di tepi barat (sekitar item vektor A-D)
+            KawukEnemy::new((112.0, 96.0), (112.0, 176.0), (0.0, 1.0), false),
+            // Kawuk pesisir di tepi timur menjaga portal menuju Area 3
+            KawukEnemy::new((288.0, 64.0), (288.0, 176.0), (-1.0, 0.0), false),
+        ],
+        // Area 3 (Pelataran Menara) dibiarkan tenang tanpa serangan real-time
+        // agar uji Duel Markov, Penangkapan Slime, dan Papan JTK Bab 5 tetap mulus.
+        _ => Vec::new(),
+    }
+}
+
+#[derive(Serialize)]
 struct ActionErrorResult {
     ok: bool,
     kind: &'static str,
@@ -297,7 +367,16 @@ pub struct GameEngine {
     owned_slimes: Vec<&'static str>,
     active_slime_id: &'static str,
     active_battle: Option<BattleState>,
-    vignette: Vec<u8>,
+    // Escape Nusakambangan (Survival Real-Time di Area 1 & 2, Cuaca Ekstrem & Pelarian)
+    kawuks: Vec<KawukEnemy>,
+    survival_hp: i32,
+    hit_flash: u8,
+    lightning_flash: u8,
+    game_over: bool,
+    escaped: bool,
+    in_mud: bool,
+    nearest_kawuk_dist: f32,
+    audio_events: u8,
 }
 
 #[wasm_bindgen]
@@ -349,7 +428,15 @@ impl GameEngine {
             owned_slimes: starter_slimes,
             active_slime_id,
             active_battle: None,
-            vignette: vignette_lut(),
+            kawuks: spawn_kawuks_for_level(lvl.id),
+            survival_hp: SURVIVAL_MAX_HP,
+            hit_flash: 0,
+            lightning_flash: 0,
+            game_over: false,
+            escaped: false,
+            in_mud: false,
+            nearest_kawuk_dist: 999.0,
+            audio_events: 0,
         };
         engine.render();
         engine
@@ -449,6 +536,58 @@ impl GameEngine {
         self.render();
     }
 
+    pub fn get_survival_hp(&self) -> i32 {
+        self.survival_hp
+    }
+
+    pub fn get_survival_max_hp(&self) -> i32 {
+        SURVIVAL_MAX_HP
+    }
+
+    pub fn is_game_over(&self) -> bool {
+        self.game_over
+    }
+
+    pub fn is_escaped(&self) -> bool {
+        self.escaped
+    }
+
+    pub fn is_in_mud(&self) -> bool {
+        self.in_mud
+    }
+
+    pub fn get_nearest_kawuk_dist(&self) -> f32 {
+        self.nearest_kawuk_dist
+    }
+
+    /// Mengambil bitmask event audio (bit0=hurt, bit1=thunder, bit2=spotted, bit3=step)
+    /// lalu meresetnya agar tiap event hanya diputar sekali di JavaScript.
+    pub fn consume_audio_events(&mut self) -> u8 {
+        let events = self.audio_events;
+        self.audio_events = 0;
+        events
+    }
+
+    /// Bangkit kembali di titik awal area saat ini setelah Game Over.
+    pub fn respawn_level(&mut self) {
+        let lvl = level(&self.map_id).unwrap_or_else(|| level(DEFAULT_LEVEL_ID).unwrap());
+        self.player_pos = Vec2::new(lvl.spawn_x, lvl.spawn_y);
+        self.player_vel = Vec2::new(0.0, 0.0);
+        self.survival_hp = SURVIVAL_MAX_HP;
+        self.game_over = false;
+        self.hit_flash = 0;
+        self.spotted = false;
+        self.in_mud = false;
+        self.kawuks = spawn_kawuks_for_level(lvl.id);
+        self.nearest_kawuk_dist = 999.0;
+        self.render();
+    }
+
+    pub fn clear_escaped(&mut self) {
+        self.escaped = false;
+        self.render();
+    }
+
     /// Memperbarui cuaca Pelataran Menara memakai Rantai Markov 3-keadaan
     /// (`advance` + `sample` dari `markov.rs`).
     pub fn advance_weather(&mut self) -> String {
@@ -492,6 +631,11 @@ impl GameEngine {
                 COURTYARD_TRAINER_POS.1,
             ),
             (
+                "boat".to_string(),
+                COURTYARD_BOAT_POS.0 + 4.0,
+                COURTYARD_BOAT_POS.1,
+            ),
+            (
                 format!("wild:{}", WILD_SLIME_SPAWNS[0].0),
                 WILD_SLIME_SPAWNS[0].1,
                 WILD_SLIME_SPAWNS[0].2,
@@ -528,6 +672,17 @@ impl GameEngine {
                     .to_string(),
             })
             .unwrap();
+        }
+        if nearby == "boat" {
+            self.escaped = true;
+            self.render();
+            let esc = EscapeResult {
+                ok: true,
+                kind: "escape",
+                title: "BERHASIL KABUR DARI NUSAKAMBANGAN!",
+                message: "Anda melompat ke perahu kayu di dermaga pesisir dan mendayung menjauh menembus ombak gelap, meninggalkan jeruji besi dan kawanan Kawuk di belakang.",
+            };
+            return serde_json::to_string(&esc).unwrap();
         }
         if nearby == "sign" {
             let info = SignInfoResult {
@@ -880,6 +1035,13 @@ impl GameEngine {
             self.spotted = false;
             self.active_battle = None;
             self.portal_cooldown = 20;
+            self.kawuks = spawn_kawuks_for_level(lvl.id);
+            self.survival_hp = SURVIVAL_MAX_HP;
+            self.game_over = false;
+            self.escaped = false;
+            self.hit_flash = 0;
+            self.in_mud = false;
+            self.nearest_kawuk_dist = 999.0;
             self.render();
         }
     }
@@ -903,9 +1065,18 @@ impl GameEngine {
 
     pub fn update(&mut self) {
         self.frame_tick = self.frame_tick.wrapping_add(1);
+        if self.hit_flash > 0 {
+            self.hit_flash -= 1;
+        }
+        if self.lightning_flash > 0 {
+            self.lightning_flash -= 1;
+        } else if self.current_weather == "Hujan" && self.frame_tick % 320 == 180 {
+            self.lightning_flash = 14;
+            self.audio_events |= AUDIO_THUNDER;
+        }
 
-        // Kunci gerakan peta saat duel aktif di Pelataran Menara.
-        if self.active_battle.is_some() {
+        // Kunci gerakan peta saat duel aktif, Game Over, atau sudah berhasil kabur.
+        if self.active_battle.is_some() || self.game_over || self.escaped {
             self.player_vel = Vec2::new(0.0, 0.0);
             self.render();
             return;
@@ -926,13 +1097,15 @@ impl GameEngine {
         }
 
         let tile = self.tile_at(self.player_pos.x + 8.0, self.player_pos.y + 8.0);
+        self.in_mud = tile == 10;
         if tile == 2 {
             if input.norm() > 0.0 {
                 let target = input.normalize().scale(1.6);
                 self.player_vel = self.player_vel.add(target.sub(self.player_vel).scale(0.1));
             }
         } else {
-            self.player_vel = input.normalize().scale(1.5);
+            let speed = if tile == 10 { 0.75 } else { 1.5 };
+            self.player_vel = input.normalize().scale(speed);
             if tile == 3 {
                 // Opsi 1 - Wind Zone: tambahkan vektor dorong tetap w = (0.3, 0.0) setiap frame
                 self.player_vel = self.player_vel.add(WIND_FORCE);
@@ -950,6 +1123,10 @@ impl GameEngine {
         }
         self.player_pos = next;
 
+        if self.player_vel.norm() > 0.35 && self.frame_tick % 16 == 0 {
+            self.audio_events |= AUDIO_STEP;
+        }
+
         if self.portal_cooldown > 0 {
             self.portal_cooldown -= 1;
         }
@@ -966,21 +1143,100 @@ impl GameEngine {
         }
 
         if self.map_id == LEVEL_BRIDGE_ID {
-            self.spotted = false;
             self.pickup_nearby_vectors();
+            self.update_kawuk_pack();
         } else if self.map_id == LEVEL_COURTYARD_ID {
             self.spotted = false;
+            self.nearest_kawuk_dist = 999.0;
         } else {
-            self.spotted = trainer_can_see(
-                self.trainer_pos,
-                self.trainer_dir,
-                self.player_pos,
-                72.0,
-                60.0,
-            );
+            self.update_kawuk_pack();
         }
 
         self.render();
+    }
+
+    fn update_kawuk_pack(&mut self) {
+        let was_spotted = self.spotted;
+        let mut any_spotted = false;
+        let mut nearest = 999.0_f32;
+        let player_pos = self.player_pos;
+
+        let mut updated = std::mem::take(&mut self.kawuks);
+        for k in &mut updated {
+            if k.attack_cooldown > 0 {
+                k.attack_cooldown -= 1;
+            }
+            if k.attack_anim > 0 {
+                k.attack_anim -= 1;
+            }
+
+            let to_player = player_pos.sub(k.pos);
+            let dist = to_player.norm();
+            if dist < nearest {
+                nearest = dist;
+            }
+
+            let sees = trainer_can_see(k.pos, k.dir, player_pos, 72.0, 60.0) || dist < 30.0;
+            if sees {
+                any_spotted = true;
+                k.alerted = true;
+            } else if dist > 115.0 {
+                k.alerted = false;
+            }
+
+            if k.alerted {
+                if dist > 14.0 {
+                    let chase_dir = to_player.normalize();
+                    k.dir = chase_dir;
+                    let step = chase_dir.scale(0.78);
+                    let mut next = k.pos.add(step);
+                    if self.hits_wall(next.x, k.pos.y) {
+                        next.x = k.pos.x;
+                    }
+                    if self.hits_wall(next.x, next.y) {
+                        next.y = k.pos.y;
+                    }
+                    k.pos = next;
+                }
+                if dist < 18.0 && k.attack_cooldown == 0 && !self.game_over {
+                    self.survival_hp = (self.survival_hp - KAWUK_DAMAGE).max(0);
+                    k.attack_cooldown = 48;
+                    k.attack_anim = 18;
+                    self.hit_flash = 10;
+                    self.audio_events |= AUDIO_HURT;
+                    if self.survival_hp == 0 {
+                        self.game_over = true;
+                    }
+                }
+            } else {
+                // Patroli tenang antara titik home dan patrol_end
+                let target = if k.going_to_end { k.patrol_end } else { k.home };
+                let to_target = target.sub(k.pos);
+                if to_target.norm() <= 2.0 {
+                    k.going_to_end = !k.going_to_end;
+                } else {
+                    let patrol_dir = to_target.normalize();
+                    k.dir = patrol_dir;
+                    let next = k.pos.add(patrol_dir.scale(0.35));
+                    if self.hits_wall(next.x, next.y) {
+                        k.going_to_end = !k.going_to_end;
+                    } else {
+                        k.pos = next;
+                    }
+                }
+            }
+
+            if k.is_primary {
+                self.trainer_pos = k.pos;
+                self.trainer_dir = k.dir;
+            }
+        }
+        self.kawuks = updated;
+        self.spotted = any_spotted;
+        self.nearest_kawuk_dist = nearest;
+        if !was_spotted && any_spotted {
+            self.audio_events |= AUDIO_SPOTTED;
+        }
     }
 
     fn evaluate_bridge(
@@ -1224,18 +1480,61 @@ impl GameEngine {
         }
     }
 
-    fn apply_lighting(&mut self) {
+    fn apply_lighting(&mut self, player_sx: i32, player_sy: i32) {
+        let cx = (player_sx + 8).clamp(16, WIDTH as i32 - 16) as f32;
+        let cy = (player_sy + 8).clamp(16, HEIGHT as i32 - 16) as f32;
+        let is_fog = self.current_weather == "Berawan";
+        let is_rain = self.current_weather == "Hujan";
+        let (inner_r, outer_r, min_brightness) = if self.lightning_flash > 0 {
+            (180.0_f32, 300.0_f32, 0.92_f32)
+        } else if is_fog {
+            (38.0, 110.0, 0.16)
+        } else if is_rain {
+            (46.0, 128.0, 0.18)
+        } else {
+            (60.0, 148.0, 0.24)
+        };
+        let span = (outer_r - inner_r).max(1.0);
         let spotted = self.spotted;
-        for (index, shade) in self.vignette.iter().enumerate() {
-            let offset = index * 4;
-            let shade = u16::from(*shade);
-            for channel in 0..3 {
-                self.buffer[offset + channel] =
-                    ((u16::from(self.buffer[offset + channel]) * shade) / 255) as u8;
-            }
-            if spotted {
-                let glow = ((255 - shade) / 5) as u8;
-                self.buffer[offset] = self.buffer[offset].saturating_add(glow);
+        let hurt_boost = if self.game_over {
+            58u8
+        } else if self.hit_flash > 0 {
+            42u8
+        } else {
+            0u8
+        };
+
+        for y in 0..HEIGHT {
+            let dy = y as f32 - cy;
+            for x in 0..WIDTH {
+                let dx = x as f32 - cx;
+                let dist = (dx * dx + dy * dy).sqrt();
+                let t = ((dist - inner_r) / span).clamp(0.0, 1.0);
+                let smooth = t * t * (3.0 - 2.0 * t);
+                let shade = ((1.0 - (1.0 - min_brightness) * smooth) * 255.0) as u16;
+                let offset = (y * WIDTH + x) * 4;
+
+                for ch in 0..3 {
+                    let mut val = ((u16::from(self.buffer[offset + ch]) * shade) / 255) as u8;
+                    if self.lightning_flash > 0 {
+                        let flash = if ch == 2 { 34 } else { 24 };
+                        val = val.saturating_add(flash);
+                    } else if is_fog && smooth > 0.15 {
+                        // Kabut tebal abu-kebiruan di area luar jangkauan pandang
+                        let fog = (smooth * 30.0) as u8;
+                        val = val.saturating_add(fog);
+                    }
+                    self.buffer[offset + ch] = val;
+                }
+
+                if spotted {
+                    let glow = ((255 - shade) / 5) as u8;
+                    self.buffer[offset] = self.buffer[offset].saturating_add(glow);
+                }
+                if hurt_boost > 0 {
+                    let edge_hurt = (((255 - shade) * u16::from(hurt_boost)) / 255) as u8;
+                    self.buffer[offset] = self.buffer[offset].saturating_add(edge_hurt.max(hurt_boost / 3));
+                }
             }
         }
     }
@@ -1324,6 +1623,7 @@ impl GameEngine {
                     7 => [28, 34, 48, 255],
                     8 => [70, 68, 60, 255],
                     9 => [70, 68, 60, 255],
+                    10 => [34, 27, 20, 255],
                     _ => [18, 33, 26, 255],
                 };
                 self.draw_rect(px, py, 16, 16, base_color);
@@ -1400,15 +1700,24 @@ impl GameEngine {
                         self.draw_rect(px + 3, py + 4, 10, 2, [230, 165, 45, 255]);
                         self.draw_rect(px + 3, py + 7, 8, 1, [60, 82, 122, 255]);
                     }
+                    10 => {
+                        // Rawa berlumpur Nusakambangan (memperlambat gerak tahanan)
+                        self.draw_dither(px, py, 16, 16, [44, 34, 24, 255]);
+                        self.draw_rect(px + 2, py + 4, 5, 2, [24, 38, 32, 255]);
+                        self.draw_rect(px + 9, py + 10, 5, 2, [24, 38, 32, 255]);
+                    }
                     _ => {}
                 }
             }
         }
 
         match self.map_id.as_str() {
-            LEVEL_BRIDGE_ID => self.render_bridge_overlay(cam_x, cam_y),
+            LEVEL_BRIDGE_ID => {
+                self.render_bridge_overlay(cam_x, cam_y);
+                self.render_kawuks(cam_x, cam_y);
+            }
             LEVEL_COURTYARD_ID => self.render_courtyard_overlay(cam_x, cam_y),
-            _ => self.render_trainer(cam_x, cam_y),
+            _ => self.render_kawuks(cam_x, cam_y),
         }
 
         // Pemain (tahanan)
@@ -1436,49 +1745,41 @@ impl GameEngine {
                 );
             }
         }
-        if self.map_id == LEVEL_COURTYARD_ID {
-            self.render_weather_overlay();
-        }
-        self.apply_lighting();
+        self.render_weather_overlay();
+        self.apply_lighting(player_sx, player_sy);
     }
 
     fn render_courtyard_overlay(&mut self, cam_x: i32, cam_y: i32) {
         let nearby = self.get_nearby_interactable();
-        let bob = if (self.frame_tick / 18) % 2 == 0 { 0 } else { 1 };
+        let anim_idx = (self.frame_tick as usize / 20) % 2;
 
-        // 1. Trainer Menara (biru + mahkota emas)
+        // 1. Trainer Menara (sprite penjaga menara Aseprite)
         let tx = COURTYARD_TRAINER_POS.0.round() as i32 - cam_x;
         let ty = COURTYARD_TRAINER_POS.1.round() as i32 - cam_y;
-        self.draw_rect(tx + 2, ty + 2, 12, 12, [45, 88, 220, 255]);
-        self.draw_rect(tx + 4, ty + 1, 8, 3, [245, 200, 75, 255]);
-        self.draw_rect(tx + 4, ty + 6, 2, 2, [255, 255, 255, 255]);
-        self.draw_rect(tx + 10, ty + 6, 2, 2, [255, 255, 255, 255]);
+        self.draw_sprite(tx, ty, 16, PENJAGA_IDLE, false);
 
-        // 2. Slime liar di area rumput pelataran
+        // 2. Perahu Pelarian di dermaga timur (sprite Aseprite 24x16)
+        let bx = COURTYARD_BOAT_POS.0.round() as i32 - cam_x;
+        let by = COURTYARD_BOAT_POS.1.round() as i32 - cam_y;
+        self.draw_sprite(bx, by, 24, PERAHU_IDLE[anim_idx], false);
+
+        // 3. Slime liar di area rumput pelataran (sprite Aseprite 16x16)
         for &(slime_id, wx, wy) in &WILD_SLIME_SPAWNS {
             let sx = wx.round() as i32 - cam_x;
-            let sy = wy.round() as i32 - cam_y + bob;
-            let (body, highlight) = if slime_id == "slime_embun" {
-                ([62, 182, 232, 255], [180, 240, 255, 255])
+            let sy = wy.round() as i32 - cam_y;
+            let frame = if slime_id == "slime_embun" {
+                SLIME_EMBUN_IDLE[anim_idx]
             } else {
-                ([86, 212, 154, 255], [198, 255, 224, 255])
+                SLIME_ANGIN_IDLE[anim_idx]
             };
-            // Bentuk tubuh slime membulat
-            self.draw_rect(sx + 3, sy + 5, 10, 8, body);
-            self.draw_rect(sx + 2, sy + 7, 12, 5, body);
-            self.draw_rect(sx + 5, sy + 3, 6, 2, body);
-            self.draw_rect(sx + 4, sy + 6, 3, 2, highlight);
-            // Mata slime
-            self.draw_rect(sx + 5, sy + 9, 2, 2, [26, 27, 38, 255]);
-            self.draw_rect(sx + 9, sy + 9, 2, 2, [26, 27, 38, 255]);
+            self.draw_sprite(sx, sy, 16, frame, false);
 
             if self.owned_slimes.contains(&slime_id) {
-                // Penanda kecil bahwa spesies ini sudah masuk koleksi
                 self.draw_rect(sx + 6, sy, 4, 2, [245, 210, 80, 255]);
             }
         }
 
-        // 3. Indikator tombol 'E' di atas objek terdekat
+        // 4. Indikator tombol 'E' di atas objek terdekat
         match nearby.as_str() {
             "sign" => {
                 let sx = COURTYARD_SIGN_POS.0.round() as i32 - cam_x;
@@ -1486,6 +1787,7 @@ impl GameEngine {
                 self.draw_prompt_badge(sx, sy);
             }
             "trainer" => self.draw_prompt_badge(tx, ty),
+            "boat" => self.draw_prompt_badge(bx + 4, by),
             other => {
                 if let Some(wild_id) = other.strip_prefix("wild:") {
                     if let Some(&(_, wx, wy)) =
@@ -1503,72 +1805,78 @@ impl GameEngine {
     fn render_weather_overlay(&mut self) {
         match self.current_weather.as_str() {
             "Cerah" => {
-                self.tint_screen(8, 6, -4);
-                // Ikon matahari kecil di sudut kanan atas
-                self.draw_rect(222, 4, 8, 8, [255, 220, 80, 255]);
-                self.draw_rect(224, 2, 4, 12, [255, 235, 130, 255]);
-                self.draw_rect(220, 6, 12, 4, [255, 235, 130, 255]);
+                if self.map_id == LEVEL_COURTYARD_ID {
+                    self.draw_rect(222, 4, 8, 8, [235, 200, 90, 255]);
+                }
             }
             "Berawan" => {
-                self.tint_screen(-12, -10, -4);
-                // Ikon awan di sudut kanan atas
-                self.draw_rect(214, 6, 18, 6, [215, 222, 236, 255]);
-                self.draw_rect(218, 3, 10, 4, [232, 238, 248, 255]);
+                // Kabut tipis melayang + ikon awan
+                self.tint_screen(-6, -4, 0);
+                let drift = (self.frame_tick / 3) as i32;
+                for i in 0..5 {
+                    let fx = ((i * 57 + drift) % (WIDTH as i32 + 40)) - 30;
+                    let fy = 18 + i * 28;
+                    self.draw_rect(fx, fy, 34, 3, [120, 128, 138, 255]);
+                }
+                self.draw_rect(214, 6, 18, 6, [185, 194, 208, 255]);
+                self.draw_rect(218, 3, 10, 4, [206, 214, 226, 255]);
             }
             "Hujan" => {
-                self.tint_screen(-22, -16, 14);
-                // Tetes hujan animasi diagonal
-                let offset = (self.frame_tick * 3) as i32;
-                for i in 0..28 {
-                    let rx = ((i * 29 + offset) % (WIDTH as i32)).abs();
-                    let ry = ((i * 19 + offset * 2) % (HEIGHT as i32)).abs();
-                    self.draw_rect(rx, ry, 1, 5, [155, 215, 255, 255]);
+                self.tint_screen(-18, -12, 12);
+                // Hujan deras animasi diagonal
+                let offset = (self.frame_tick * 4) as i32;
+                for i in 0..40 {
+                    let rx = ((i * 23 + offset) % (WIDTH as i32)).abs();
+                    let ry = ((i * 17 + offset * 2) % (HEIGHT as i32)).abs();
+                    self.draw_rect(rx, ry, 1, 6, [155, 210, 250, 255]);
                 }
             }
             _ => {}
         }
     }
 
-    fn render_trainer(&mut self, cam_x: i32, cam_y: i32) {
-        let tx = self.trainer_pos.x.round() as i32 - cam_x;
-        let ty = self.trainer_pos.y.round() as i32 - cam_y;
-        let distance = self.player_pos.sub(self.trainer_pos).norm();
-        let frames: &[KawukFrame] = if self.spotted && distance < 28.0 {
-            &KAWUK_ATTACK
-        } else if self.spotted {
-            &KAWUK_WALK
-        } else {
-            &KAWUK_IDLE
-        };
-        let interval = if self.spotted { 6 } else { 16 };
-        let frame = frames[(self.frame_tick as usize / interval) % frames.len()];
-        self.draw_sprite(tx - 4, ty - 8, 24, frame, self.trainer_dir.x < 0.0);
-        // Indikator arah hadap Trainer
-        let face_x = tx + 7 + (self.trainer_dir.x * 4.0) as i32;
-        let face_y = ty + 7 + (self.trainer_dir.y * 4.0) as i32;
-        self.draw_rect(face_x, face_y, 2, 2, [255, 235, 120, 255]);
+    fn render_kawuks(&mut self, cam_x: i32, cam_y: i32) {
+        let kawuks = self.kawuks.clone();
+        for k in &kawuks {
+            let tx = k.pos.x.round() as i32 - cam_x;
+            let ty = k.pos.y.round() as i32 - cam_y;
+            if tx + 24 < 0 || tx - 8 >= WIDTH as i32 || ty + 24 < 0 || ty - 16 >= HEIGHT as i32 {
+                continue;
+            }
+            let distance = self.player_pos.sub(k.pos).norm();
+            let frames: &[KawukFrame] = if k.attack_anim > 0 || (k.alerted && distance < 22.0) {
+                &KAWUK_ATTACK
+            } else if k.alerted || k.dir.norm() > 0.1 {
+                &KAWUK_WALK
+            } else {
+                &KAWUK_IDLE
+            };
+            let interval = if k.alerted { 6 } else { 14 };
+            let frame = frames[(self.frame_tick as usize / interval) % frames.len()];
+            self.draw_sprite(tx - 4, ty - 8, 24, frame, k.dir.x < 0.0);
 
-        // Opsi 4 - Visualisasi Vektor: arah hadap = normalize(trainer_dir) * 20
-        let face_vec = self.trainer_dir.normalize().scale(20.0);
-        let face_color = if self.spotted {
-            [255, 80, 80, 255]
-        } else {
-            [255, 235, 120, 255]
-        };
-        for i in 0..=10 {
-            let f = i as f32 / 10.0;
-            self.draw_rect(
-                tx + 8 + (face_vec.x * f) as i32,
-                ty + 8 + (face_vec.y * f) as i32,
-                2,
-                2,
-                face_color,
-            );
-        }
+            // Opsi 4 - Visualisasi Vektor: arah hadap Kawuk = normalize(dir) * 20
+            let face_vec = k.dir.normalize().scale(20.0);
+            let face_color = if k.alerted {
+                [255, 80, 80, 255]
+            } else {
+                [255, 235, 120, 255]
+            };
+            for i in 0..=10 {
+                let f = i as f32 / 10.0;
+                self.draw_rect(
+                    tx + 8 + (face_vec.x * f) as i32,
+                    ty + 8 + (face_vec.y * f) as i32,
+                    2,
+                    2,
+                    face_color,
+                );
+            }
 
-        if self.spotted {
-            self.draw_rect(tx + 6, ty - 12, 4, 8, [255, 50, 50, 255]);
-            self.draw_rect(tx + 6, ty - 2, 4, 2, [255, 50, 50, 255]);
+            if k.alerted {
+                self.draw_rect(tx + 6, ty - 12, 4, 8, [255, 50, 50, 255]);
+                self.draw_rect(tx + 6, ty - 2, 4, 2, [255, 50, 50, 255]);
+            }
         }
     }
 
@@ -1645,24 +1953,6 @@ impl GameEngine {
             }
         }
     }
-}
-
-/// Tabel penggelap radial: terang penuh di dekat pemain, gelap di tepi layar.
-fn vignette_lut() -> Vec<u8> {
-    let center_x = WIDTH as f32 / 2.0;
-    let center_y = HEIGHT as f32 / 2.0;
-    let mut lut = vec![255u8; WIDTH * HEIGHT];
-    for y in 0..HEIGHT {
-        for x in 0..WIDTH {
-            let dx = x as f32 - center_x;
-            let dy = y as f32 - center_y;
-            let distance = (dx * dx + dy * dy).sqrt();
-            let t = ((distance - 64.0) / (150.0 - 64.0)).clamp(0.0, 1.0);
-            let smooth = t * t * (3.0 - 2.0 * t);
-            lut[y * WIDTH + x] = ((1.0 - 0.78 * smooth) * 255.0) as u8;
-        }
-    }
-    lut
 }
 
 #[cfg(test)]
@@ -1824,5 +2114,47 @@ mod tests {
         assert!((sum - 1.0).abs() < 1e-12);
         assert!(WEATHERS.contains(&w1["current"].as_str().unwrap()));
         assert_eq!(engine.get_weather(), w1["current"].as_str().unwrap());
+    }
+
+    #[test]
+    fn kawuk_chases_and_damages_player_until_game_over_and_respawn_recovers() {
+        // Tempatkan pemain tepat di depan Kawuk utama Area 1 (176, 96)
+        let mut engine = GameEngine::new(160.0, 96.0, LEVEL_VALLEY_ID, false, &[]);
+        assert_eq!(engine.get_survival_hp(), 100);
+        assert!(!engine.is_game_over());
+
+        for _ in 0..400 {
+            engine.update();
+            if engine.is_game_over() {
+                break;
+            }
+        }
+        assert!(engine.is_game_over(), "Serangan Kawuk berulang harus memicu Game Over");
+        assert_eq!(engine.get_survival_hp(), 0);
+
+        engine.respawn_level();
+        assert!(!engine.is_game_over());
+        assert_eq!(engine.get_survival_hp(), 100);
+    }
+
+    #[test]
+    fn mud_tile_slows_player_movement_in_area_2() {
+        // Tile rawa (10) ada di baris 5, kolom 5 (x=80, y=80) pada MAP_BRIDGE
+        let mut engine = GameEngine::new(80.0, 80.0, LEVEL_BRIDGE_ID, false, &[]);
+        engine.set_input(BTN_RIGHT);
+        engine.update();
+        assert!(engine.is_in_mud());
+        assert!((engine.get_pos_x() - 80.75).abs() < 1e-4);
+    }
+
+    #[test]
+    fn escape_boat_in_courtyard_triggers_victory_without_breaking_bab5() {
+        let mut engine = GameEngine::new(192.0, 80.0, LEVEL_COURTYARD_ID, false, &[]);
+        assert_eq!(engine.get_nearby_interactable(), "boat");
+        let res: serde_json::Value = serde_json::from_str(&engine.interact("")).unwrap();
+        assert_eq!(res["ok"], true);
+        assert_eq!(res["kind"], "escape");
+        assert!(engine.is_escaped());
+        assert!(!engine.is_game_over());
     }
 }
