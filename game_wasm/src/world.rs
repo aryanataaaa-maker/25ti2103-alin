@@ -36,7 +36,7 @@ pub const LEVELS: [Level; 3] = [
     },
 ];
 
-pub const DEFAULT_LEVEL_ID: &str = "tower_courtyard";
+pub const DEFAULT_LEVEL_ID: &str = "vector_valley";
 
 pub fn level(id: &str) -> Option<&'static Level> {
     LEVELS.iter().find(|level| level.id == id)
