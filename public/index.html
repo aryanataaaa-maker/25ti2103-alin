@@ -3,16 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Vector Valley — Pelataran Menara (Bab 5)</title>
+  <title>Escape Nusakambangan — Vector Valley (Bab 3–5)</title>
   <style>
     * { box-sizing: border-box; user-select: none; }
     input, select, textarea { user-select: text; }
-    body { margin: 0; background: #1a1b26; color: #fff; font-family: monospace; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; touch-action: none; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #24283b; font-size: 12px; flex-wrap: wrap; border-bottom: 1px solid #333955; }
+    body { margin: 0; background: #111218; color: #e2e6f3; font-family: monospace; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; touch-action: none; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #1b1e2b; font-size: 12px; flex-wrap: wrap; border-bottom: 1px solid #2e3348; }
     .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .action-btn { padding: 6px 10px; border-radius: 4px; border: none; font-family: monospace; font-weight: bold; cursor: pointer; font-size: 12px; }
     .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     #btn-save { background: #7aa2f7; color: #1a1b26; }
+    #btn-audio { background: #31374d; color: #c0caf5; }
+    #btn-audio.on { background: #3d2430; color: #f7768e; border: 1px solid #7a3448; }
+    #hp-stat { display: none; padding: 3px 8px; border-radius: 4px; background: #1e2d24; border: 1px solid #3c6b4d; color: #9ece6a; font-weight: bold; white-space: nowrap; }
+    #hp-stat.visible { display: inline-flex; align-items: center; gap: 4px; }
+    #hp-stat.danger { background: #3a1922; border-color: #c93b55; color: #ff7a90; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(8, 8, 12, 0.88); display: none; justify-content: center; align-items: center; z-index: 25; padding: 16px; }
+    .modal-overlay.visible { display: flex; }
+    .modal-card { max-width: 440px; width: 100%; background: #191a24; border: 2px solid #592633; border-radius: 10px; padding: 20px; text-align: center; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.75); }
+    .modal-card.victory { border-color: #3f7a5a; }
+    .modal-card h2 { margin: 0; font-size: 18px; letter-spacing: 1px; color: #f7768e; }
+    .modal-card.victory h2 { color: #9ece6a; }
+    .modal-card p { margin: 0; font-size: 12px; color: #c0caf5; line-height: 1.55; }
     #level-select { padding: 5px 8px; border-radius: 4px; border: 1px solid #565f89; background: #1a1b26; color: #c0caf5; font-family: monospace; font-size: 12px; cursor: pointer; }
     #level-select:disabled { opacity: 0.5; cursor: not-allowed; }
     .workspace { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 16px; padding: 12px 14px; min-height: 0; overflow-y: auto; }
@@ -99,27 +111,58 @@
 </head>
 <body>
   <div id="login-box">
-    <h3>Vector Valley — Pelataran Menara (Bab 5)</h3>
-    <p class="muted" style="max-width:320px;text-align:center;margin:0;">
-      Gunakan akun uji khusus praktikum (misalnya <strong>uji-sprint03</strong>). Kata sandi tidak ditampilkan pada layar permainan.
+    <h3>Escape Nusakambangan — Vector Valley (Bab 3–5)</h3>
+    <p class="muted" style="max-width:340px;text-align:center;margin:0;">
+      Kabur dari Kompleks Penjara, lewati Hutan &amp; Rawa Jembatan Vektor, lalu capai Perahu di Pelataran Menara &amp; Pesisir sambil menghindari kawanan <strong>Kawuk</strong>.<br />
+      Gunakan akun uji khusus praktikum (misalnya <strong>uji-sprint03</strong>).
     </p>
     <form id="login-form">
       <input id="uname" placeholder="Nama pengguna uji (cth: uji-sprint03)" autocomplete="username" required />
       <input id="upass" type="password" placeholder="Kata sandi akun uji" autocomplete="current-password" required />
-      <button id="btn-go" type="submit" style="background:#7aa2f7;color:#1a1b26;font-weight:bold;cursor:pointer;">Login dan Muat Progres</button>
+      <button id="btn-go" type="submit" style="background:#7aa2f7;color:#1a1b26;font-weight:bold;cursor:pointer;">Login dan Mulai Pelarian</button>
     </form>
     <p id="login-error"></p>
+  </div>
+
+  <div id="gameover-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Game Over">
+    <div class="modal-card">
+      <h2>☠️ TUMBANG DI NUSAKAMBANGAN</h2>
+      <p>
+        Tubuh sang tahanan tak lagi sanggup melangkah. Di balik gelap dan kabut pulau,
+        kawanan <strong>Kawuk</strong> bermata merah perlahan mendekat dan mengepung...
+      </p>
+      <p class="muted">Progres tersimpan di SQLite tetap aman. Bangkit kembali di awal area ini untuk melanjutkan pelarian.</p>
+      <div class="btn-row" style="justify-content:center;">
+        <button id="btn-respawn" class="action-btn btn-attack" type="button" style="flex:0 0 auto;padding:8px 16px;">🔄 Bangkit di Area Ini</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="escape-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Berhasil Kabur">
+    <div class="modal-card victory">
+      <h2>⛵ BERHASIL KABUR DARI NUSAKAMBANGAN!</h2>
+      <p id="escape-msg">
+        Perahu kayu melaju menembus ombak gelap meninggalkan Pulau Nusakambangan, jeruji besi, dan perburuan kawanan Kawuk.
+      </p>
+      <p id="escape-summary" class="muted"></p>
+      <div class="btn-row" style="justify-content:center;">
+        <button id="btn-escape-save" class="action-btn" style="background:#9ece6a;color:#1a1b26;" type="button">💾 Simpan Progres</button>
+        <button id="btn-escape-continue" class="action-btn btn-secondary" type="button">Lanjut Eksplorasi</button>
+      </div>
+    </div>
   </div>
 
   <div class="topbar">
     <span id="status">Belum login</span>
     <div class="topbar-right">
+      <span id="hp-stat">❤️ HP 100/100</span>
       <span id="spotted-stat">👁 0</span>
       <span id="save-msg"></span>
-      <select id="level-select" aria-label="Pilih Lantai" disabled>
-        <option value="tower_courtyard">Lantai 3: Pelataran Menara (Bab 5)</option>
-        <option value="vector_bridge">Lantai 2: Jembatan Vektor (Bab 4)</option>
-        <option value="vector_valley">Lantai 1: Vector Valley (Bab 3)</option>
+      <button id="btn-audio" class="action-btn" type="button" title="Aktifkan/Matikan Audio Horor">🔇 Audio</button>
+      <select id="level-select" aria-label="Pilih Area / Lantai" disabled>
+        <option value="vector_valley">Area 1: Kompleks Penjara (Bab 3 - Vector Valley)</option>
+        <option value="vector_bridge">Area 2: Hutan &amp; Rawa Jembatan (Bab 4 - Jembatan Vektor)</option>
+        <option value="tower_courtyard">Area 3: Pelataran Menara &amp; Pesisir (Bab 5 - Rantai Markov)</option>
       </select>
       <button id="btn-save" class="action-btn" disabled>💾 Simpan ke SQLite</button>
     </div>
@@ -411,6 +454,11 @@
       currentBattleLogs = [];
       currentBattleSnapshot = null;
       spottedStatEl.textContent = '👁 0';
+      hpStatEl.classList.remove('visible');
+      hpStatEl.classList.remove('danger');
+      gameoverOverlay.classList.remove('visible');
+      escapeOverlay.classList.remove('visible');
+      HorrorAudio.mute();
       bridgePanel.classList.remove('visible');
       courtyardPanel.classList.remove('visible');
       levelSelect.disabled = true;
@@ -566,6 +614,9 @@
       } else if (nearby === 'trainer') {
         interactBtn.disabled = false;
         interactBtn.textContent = '⚔️ Duel Trainer Menara (Tekan E)';
+      } else if (nearby === 'boat') {
+        interactBtn.disabled = false;
+        interactBtn.textContent = '⛵ Naik Perahu & Kabur dari Pulau (Tekan E)';
       } else if (nearby.startsWith('wild:')) {
         const id = nearby.slice(5);
         const name = SLIME_FALLBACK[id]?.slime_name || 'Slime Liar';
@@ -573,7 +624,7 @@
         interactBtn.textContent = `🟢 Hadapi ${name} Liar (Tekan E)`;
       } else {
         interactBtn.disabled = true;
-        interactBtn.textContent = 'Dekati Papan JTK / Trainer / Slime Liar (E)';
+        interactBtn.textContent = 'Dekati Papan JTK / Trainer / Slime / Perahu (E)';
       }
     }
 
@@ -662,6 +713,16 @@
       if (!res.ok) {
         hudEl.style.color = '#e0af68';
         hudEl.textContent = res.error || 'Tidak ada objek di dekat pemain.';
+        return;
+      }
+      if (res.kind === 'escape') {
+        signBox.classList.remove('visible');
+        mask = 0;
+        escapeMsgEl.textContent = res.message;
+        escapeSummaryEl.textContent =
+          `Terdeteksi Kawuk: ${spottedCount}x · Vektor: ${engine.get_vector_ids().length}/4 · ` +
+          `Koleksi Slime: ${currentCatches.length} · Cuaca Pulau: ${engine.get_weather()}`;
+        escapeOverlay.classList.add('visible');
         return;
       }
       if (res.kind === 'sign') {
@@ -798,6 +859,8 @@
       engine.set_level(levelSelect.value);
       renderBattleSnapshotUI(null);
       signBox.classList.remove('visible');
+      gameoverOverlay.classList.remove('visible');
+      escapeOverlay.classList.remove('visible');
       mask = 0;
       levelSelect.blur();
     });
@@ -872,6 +935,165 @@
       syncLevelAndPanelsUI(engine.get_map_id(), engine.is_bridge_open());
     });
 
+    const hpStatEl = document.getElementById('hp-stat');
+    const audioBtn = document.getElementById('btn-audio');
+    const gameoverOverlay = document.getElementById('gameover-overlay');
+    const respawnBtn = document.getElementById('btn-respawn');
+    const escapeOverlay = document.getElementById('escape-overlay');
+    const escapeMsgEl = document.getElementById('escape-msg');
+    const escapeSummaryEl = document.getElementById('escape-summary');
+    const escapeSaveBtn = document.getElementById('btn-escape-save');
+    const escapeContinueBtn = document.getElementById('btn-escape-continue');
+
+    // Web Audio API Prosedural (Dark Ambient Drone, Hujan/Kabut, Petir, Geraman & Detak Jantung)
+    const HorrorAudio = (() => {
+      let ctx = null;
+      let enabled = false;
+      let master = null;
+      let rainGain = null;
+      let nextBeatAt = 0;
+
+      function ensureContext() {
+        if (ctx) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
+        master = ctx.createGain();
+        master.gain.value = 0.0;
+        master.connect(ctx.destination);
+
+        // Dark unsettling drone (dua osilator rendah sedikit detuned + lowpass)
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 170;
+        const droneGain = ctx.createGain();
+        droneGain.gain.value = 0.14;
+        filter.connect(droneGain);
+        droneGain.connect(master);
+
+        const osc1 = ctx.createOscillator();
+        osc1.type = 'sawtooth';
+        osc1.frequency.value = 48;
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.value = 51.2;
+        osc1.connect(filter);
+        osc2.connect(filter);
+        osc1.start();
+        osc2.start();
+
+        // Ambient hujan/angin (noise terfilter)
+        const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i += 1) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        noise.loop = true;
+        const rainFilter = ctx.createBiquadFilter();
+        rainFilter.type = 'bandpass';
+        rainFilter.frequency.value = 750;
+        rainFilter.Q.value = 0.7;
+        rainGain = ctx.createGain();
+        rainGain.gain.value = 0.02;
+        noise.connect(rainFilter);
+        rainFilter.connect(rainGain);
+        rainGain.connect(master);
+        noise.start();
+      }
+
+      function setEnabled(on) {
+        enabled = on;
+        audioBtn.textContent = enabled ? '🔊 Audio' : '🔇 Audio';
+        audioBtn.classList.toggle('on', enabled);
+        if (!enabled) {
+          if (master && ctx) master.gain.setTargetAtTime(0.0, ctx.currentTime, 0.08);
+          return;
+        }
+        ensureContext();
+        if (ctx && ctx.state === 'suspended') ctx.resume();
+        if (master && ctx) master.gain.setTargetAtTime(0.55, ctx.currentTime, 0.2);
+      }
+
+      function playTone(freqStart, freqEnd, dur, vol, type = 'sine') {
+        if (!enabled || !ctx || !master) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + dur);
+        g.gain.setValueAtTime(vol, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g);
+        g.connect(master);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function playEvents(maskBits, inMud) {
+        if (!enabled || !ctx || !master || maskBits === 0) return;
+        if (maskBits & 1) {
+          // Cakaran / hurt
+          playTone(190, 48, 0.24, 0.42, 'sawtooth');
+        }
+        if (maskBits & 2) {
+          // Gemuruh petir
+          playTone(95, 28, 0.9, 0.35, 'sawtooth');
+        }
+        if (maskBits & 4) {
+          // Geraman Kawuk saat mendeteksi
+          playTone(120, 62, 0.32, 0.28, 'triangle');
+        }
+        if (maskBits & 8) {
+          // Langkah kaki (lebih berat di lumpur)
+          playTone(inMud ? 95 : 155, inMud ? 52 : 85, 0.055, 0.08, 'triangle');
+        }
+      }
+
+      function updateAtmosphere(weather, nearestKawukDist) {
+        if (!enabled || !ctx || !rainGain) return;
+        const targetRain = weather === 'Hujan' ? 0.14 : weather === 'Berawan' ? 0.05 : 0.015;
+        rainGain.gain.setTargetAtTime(targetRain, ctx.currentTime, 0.3);
+
+        // Detak jantung makin cepat ketika Kawuk mendekat (< 95 px)
+        if (nearestKawukDist < 95) {
+          const now = ctx.currentTime;
+          const closeness = Math.max(0, Math.min(1, (95 - nearestKawukDist) / 75));
+          const interval = 0.85 - closeness * 0.48;
+          if (now >= nextBeatAt) {
+            playTone(68, 36, 0.11, 0.14 + closeness * 0.24, 'sine');
+            setTimeout(() => playTone(60, 32, 0.09, 0.10 + closeness * 0.16, 'sine'), 130);
+            nextBeatAt = now + interval;
+          }
+        }
+      }
+
+      return {
+        toggle() { setEnabled(!enabled); },
+        enableIfDefault() { if (!enabled) setEnabled(true); },
+        mute() { if (enabled) setEnabled(false); },
+        playEvents,
+        updateAtmosphere,
+      };
+    })();
+
+    audioBtn.addEventListener('click', () => HorrorAudio.toggle());
+    respawnBtn.addEventListener('click', () => {
+      if (!engine) return;
+      engine.respawn_level();
+      gameoverOverlay.classList.remove('visible');
+      mask = 0;
+    });
+    escapeContinueBtn.addEventListener('click', () => {
+      if (engine) engine.clear_escaped();
+      escapeOverlay.classList.remove('visible');
+    });
+    escapeSaveBtn.addEventListener('click', () => {
+      saveBtn.click();
+    });
+
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (loginBtn.disabled) return;
@@ -895,7 +1117,7 @@
 
         let wasmMod;
         try {
-          wasmMod = await import('./pkg/game_wasm.js?v=sprint03-integrasi');
+          wasmMod = await import('./pkg/game_wasm.js?v=escape-nusakambangan-1');
         } catch (impErr) {
           loginErr.textContent = 'WASM belum dikompilasi. Jalankan: cd game_wasm && wasm-pack build --target web --out-dir ../public/pkg';
           console.error(impErr);
@@ -903,9 +1125,9 @@
         }
 
         const wasm = await wasmMod.default({
-          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=sprint03-integrasi', import.meta.url),
+          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=escape-nusakambangan-1', import.meta.url),
         });
-        const initialMap = data.map_id || 'tower_courtyard';
+        const initialMap = data.map_id || 'vector_valley';
         const initialBridge = Boolean(data.bridge_open);
         const initialVectors = Array.isArray(data.vector_ids) ? data.vector_ids : [];
         const initialWeather = data.current_weather || 'Cerah';
@@ -950,8 +1172,11 @@
         }
 
         loginBox.style.display = 'none';
+        gameoverOverlay.classList.remove('visible');
+        escapeOverlay.classList.remove('visible');
         saveBtn.disabled = false;
         levelSelect.disabled = false;
+        HorrorAudio.enableIfDefault();
 
         const ctx = document.getElementById('gba').getContext('2d');
 
@@ -965,6 +1190,10 @@
             const vectorIds = Array.from(engine.get_vector_ids());
             const vectorKey = vectorIds.join(',');
             const nearby = engine.get_nearby_interactable();
+            const survivalHp = engine.get_survival_hp();
+            const survivalMaxHp = engine.get_survival_max_hp();
+            const inMud = engine.is_in_mud();
+            const nearestDist = engine.get_nearest_kawuk_dist();
 
             if (vectorKey !== lastVectorKey) {
               lastVectorKey = vectorKey;
@@ -987,22 +1216,39 @@
             }
             wasSpotted = spotted;
 
+            const isSurvivalArea = mapId === 'vector_valley' || mapId === 'vector_bridge';
+            hpStatEl.classList.toggle('visible', isSurvivalArea);
+            if (isSurvivalArea) {
+              hpStatEl.textContent = `❤️ HP ${survivalHp}/${survivalMaxHp}`;
+              hpStatEl.classList.toggle('danger', survivalHp <= 45 || spotted);
+            }
+
+            const isGameOver = engine.is_game_over();
+            gameoverOverlay.classList.toggle('visible', isGameOver);
+
+            const audioEvents = engine.consume_audio_events();
+            HorrorAudio.playEvents(audioEvents, inMud);
+            HorrorAudio.updateAtmosphere(engine.get_weather(), nearestDist);
+
             const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
             ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
 
             const floorLabel = mapId === 'tower_courtyard'
-              ? 'Lantai 3: Pelataran Menara'
+              ? 'Area 3: Pelataran Menara & Pesisir'
               : mapId === 'vector_bridge'
-                ? 'Lantai 2: Jembatan Vektor'
-                : 'Lantai 1: Vector Valley';
+                ? 'Area 2: Hutan & Rawa Jembatan'
+                : 'Area 1: Kompleks Penjara';
             const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
-            const weatherText = mapId === 'tower_courtyard' ? ` | Cuaca: ${engine.get_weather()}` : '';
-            statusEl.textContent = `ID: ${userId} | ${floorLabel} | Posisi: ${posText}${weatherText}`;
+            const weatherLabel = engine.get_weather();
+            statusEl.textContent = `ID: ${userId} | ${floorLabel} | Posisi: ${posText} | Cuaca: ${weatherLabel}`;
 
             if (mapId === 'tower_courtyard') {
               if (engine.is_in_battle()) {
                 hudEl.style.color = '#e0af68';
                 hudEl.textContent = '⚔️ Pertarungan Rantai Markov sedang berlangsung. Pilih aksi pada panel kanan.';
+              } else if (nearby === 'boat') {
+                hudEl.style.color = '#9ece6a';
+                hudEl.textContent = '⛵ Tekan E untuk naik perahu pelarian dan kabur dari Pulau Nusakambangan!';
               } else if (nearby === 'sign') {
                 hudEl.style.color = '#7dcfff';
                 hudEl.textContent = '📋 Tekan E untuk membaca Papan Informasi JTK POLBAN.';
@@ -1014,18 +1260,24 @@
                 hudEl.textContent = '🟢 Tekan E untuk menghadapi Slime liar (tangkap saat hidup dan HP ≤ 50%).';
               } else {
                 hudEl.style.color = '#a9b1d6';
-                hudEl.textContent = 'Gerak: WASD/Panah | Dekati Papan JTK, Trainer, atau Slime liar lalu tekan E.';
+                hudEl.textContent = 'Zona Tenang (Bab 5) | Dekati Papan JTK, Trainer, Slime liar, atau Perahu di dermaga timur lalu tekan E.';
               }
             } else if (mapId === 'vector_bridge') {
-              if (engine.is_on_east_bank()) {
+              if (spotted) {
+                hudEl.style.color = '#f7768e';
+                hudEl.textContent = '⚠️ KAWUK MENGEJAR DI HUTAN & RAWA! Hindari rawa berlumpur dan buka jembatan ke tepi timur!';
+              } else if (inMud) {
+                hudEl.style.color = '#e0af68';
+                hudEl.textContent = '🟤 Terjebak rawa berlumpur — kecepatan gerak melambat! Waspadai patroli Kawuk.';
+              } else if (engine.is_on_east_bank()) {
                 hudEl.style.color = '#9ece6a';
-                hudEl.textContent = '🎉 Berhasil menyeberang ke tepi timur! Klik Simpan ke SQLite untuk menyimpan progres.';
+                hudEl.textContent = '🎉 Berhasil menyeberang ke tepi timur! Menuju portal timur untuk ke Area 3, atau klik Simpan ke SQLite.';
               } else if (bridgeOpen) {
                 hudEl.style.color = '#9ece6a';
-                hudEl.textContent = '✅ Jembatan terbuka! Berjalanlah ke kanan melintasi jembatan kayu menuju tepi timur.';
+                hudEl.textContent = '✅ Jembatan terbuka! Seberangi sungai menuju tepi timur dan hindari Kawuk pesisir.';
               } else if (vectorIds.length < 2) {
                 hudEl.style.color = '#a9b1d6';
-                hudEl.textContent = 'Pungut item vektor kuning (A, B, C, D) di tepi barat, lalu uji basis jembatan di panel kanan.';
+                hudEl.textContent = 'Pungut item vektor kuning (A, B, C, D) di tepi barat sambil hindari rawa & Kawuk, lalu uji basis jembatan.';
               } else {
                 hudEl.style.color = '#e0af68';
                 hudEl.textContent = 'Pilih dua vektor basis dan masukkan koefisien (c₁, c₂) menuju bendera target (4, 2).';
@@ -1033,8 +1285,8 @@
             } else {
               hudEl.style.color = spotted ? '#f7768e' : '#a9b1d6';
               hudEl.textContent = spotted
-                ? '⚠️ TERDETEKSI OLEH TRAINER! (Bab 3.2, hasil kali titik)'
-                : 'Gerak: WASD atau tombol panah | Lantai es: inersia | Dinding: proyeksi (Bab 3.3) | Tangga ungu: pindah lantai';
+                ? '⚠️ TERDETEKSI KAWUK! (Bab 3.2, hasil kali titik) — Lari menjauh atau HP terus berkurang!'
+                : 'Area 1 (Penjara) | WASD/Panah | Lantai licin: inersia | Dinding: proyeksi (Bab 3.3) | Tangga kanan atas: Area 2';
             }
 
             animId = requestAnimationFrame(loop);
