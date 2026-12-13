@@ -12,13 +12,27 @@ pub struct Level {
     pub spawn_y: f32,
 }
 
-pub const LEVELS: [Level; 4] = [
+pub const LEVELS: [Level; 6] = [
     Level {
         id: "prison_block",
-        columns: 32,
+        columns: 30,
         rows: 22,
         spawn_x: 32.0,
         spawn_y: 112.0,
+    },
+    Level {
+        id: "prison_hall",
+        columns: 30,
+        rows: 22,
+        spawn_x: 32.0,
+        spawn_y: 144.0,
+    },
+    Level {
+        id: "prison_caves",
+        columns: 30,
+        rows: 22,
+        spawn_x: 32.0,
+        spawn_y: 144.0,
     },
     Level {
         id: "vector_valley",

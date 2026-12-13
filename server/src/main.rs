@@ -403,6 +403,7 @@ async fn main() {
     let app = Router::new()
         .route("/api/login", post(login_or_register))
         .route("/api/save", post(save_progress))
+        .route("/api/reset", post(reset_progress))
         .route("/api/weather", post(update_weather))
         .route("/api/catch", post(catch_slime))
         .route("/api/battle/turn", post(record_battle_turn))
@@ -900,6 +901,66 @@ async fn save_progress(
     Ok("OK")
 }
 
+fn reset_user_progress(conn: &mut Connection, user_id: i64) -> Result<AuthRes, ApiError> {
+    let default_lvl = world::level(DEFAULT_LEVEL_ID)
+        .ok_or_else(|| internal_error("Default level tidak ditemukan"))?;
+    let tx = conn.transaction().map_err(internal_error)?;
+    let affected = tx
+        .execute(
+            "UPDATE player_saves
+             SET pos_x = ?1, pos_y = ?2, map_id = ?3, spotted_count = 0,
+                 bridge_open = 0, current_weather = ?4, updated_at = CURRENT_TIMESTAMP
+             WHERE user_id = ?5",
+            params![
+                default_lvl.spawn_x,
+                default_lvl.spawn_y,
+                DEFAULT_LEVEL_ID,
+                DEFAULT_WEATHER,
+                user_id
+            ],
+        )
+        .map_err(internal_error)?;
+    if affected == 0 {
+        return Err(api_error(
+            StatusCode::NOT_FOUND,
+            "Progres tersimpan untuk akun ini tidak ditemukan.",
+        ));
+    }
+    tx.execute("DELETE FROM player_vectors WHERE user_id = ?1", [user_id])
+        .map_err(internal_error)?;
+    tx.execute("DELETE FROM battle_logs WHERE user_id = ?1", [user_id])
+        .map_err(internal_error)?;
+    tx.execute("DELETE FROM player_catches WHERE user_id = ?1", [user_id])
+        .map_err(internal_error)?;
+    seed_starter_slimes(&tx, user_id).map_err(internal_error)?;
+    tx.commit().map_err(internal_error)?;
+
+    let catches = load_catches(conn, user_id).map_err(internal_error)?;
+    let battle_logs = load_battle_logs(conn, user_id).map_err(internal_error)?;
+    Ok(AuthRes {
+        user_id,
+        pos_x: default_lvl.spawn_x,
+        pos_y: default_lvl.spawn_y,
+        map_id: DEFAULT_LEVEL_ID.to_string(),
+        spotted_count: 0,
+        bridge_open: false,
+        vector_ids: Vec::new(),
+        current_weather: DEFAULT_WEATHER.to_string(),
+        catches,
+        battle_logs,
+    })
+}
+
+async fn reset_progress(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Result<Json<AuthRes>, ApiError> {
+    let user_id = require_session_user(&state, &headers)?;
+    let mut conn = lock(&state.db)?;
+    let res = reset_user_progress(&mut conn, user_id)?;
+    Ok(Json(res))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1075,5 +1136,47 @@ mod tests {
         assert_eq!(reloaded.battle_logs.len(), 1);
         assert_eq!(reloaded.battle_logs[0].battle_id, "wild-embun-001");
         assert_eq!(reloaded.battle_logs[0].player_action, "Tangkap");
+    }
+
+    #[test]
+    fn reset_progress_restores_initial_state_and_starter_slimes() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate_schema(&mut conn).unwrap();
+        let db = Mutex::new(conn);
+
+        let user = authenticate(
+            &db,
+            AuthReq {
+                username: "uji-reset".to_string(),
+                password: "Markov-Uji-2026!".to_string(),
+            },
+        )
+        .unwrap();
+        {
+            let mut guard = db.lock().unwrap();
+            guard
+                .execute(
+                    "UPDATE player_saves SET map_id = 'tower_courtyard', pos_x = 120.0, pos_y = 80.0,
+                     spotted_count = 7, bridge_open = 1, current_weather = 'Hujan' WHERE user_id = ?1",
+                    [user.user_id],
+                )
+                .unwrap();
+            guard
+                .execute(
+                    "INSERT INTO player_vectors (user_id, item_id, label, x, y) VALUES (?1, 0, 'A', 1.0, 2.0)",
+                    [user.user_id],
+                )
+                .unwrap();
+            assert!(insert_catch(&guard, user.user_id, "slime_angin").unwrap());
+
+            let reset = reset_user_progress(&mut guard, user.user_id).unwrap();
+            assert_eq!(reset.map_id, DEFAULT_LEVEL_ID);
+            assert_eq!(reset.spotted_count, 0);
+            assert!(!reset.bridge_open);
+            assert_eq!(reset.current_weather, "Cerah");
+            assert!(reset.vector_ids.is_empty());
+            assert_eq!(reset.catches.len(), 2);
+            assert!(reset.battle_logs.is_empty());
+        }
     }
 }
