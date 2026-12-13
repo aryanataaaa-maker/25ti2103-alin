@@ -900,7 +900,11 @@ impl GameEngine {
             }
             LEVEL_CAVES_ID => {
                 markers.push(MinimapMarker { tx: 12, ty: 4, kind: "lore" });
-                markers.push(MinimapMarker { tx: 27, ty: 15, kind: "exit" });
+                markers.push(MinimapMarker {
+                    tx: (CAVES_STAIRS_POS.0 as usize / 16).min(cols - 1),
+                    ty: (CAVES_STAIRS_POS.1 as usize / 16).min(rows - 1),
+                    kind: "exit",
+                });
                 for k in &self.kawuks {
                     markers.push(MinimapMarker {
                         tx: ((k.pos.x + 8.0) as usize / 16).min(cols - 1),
