@@ -1352,7 +1352,7 @@
 
         let wasmMod;
         try {
-          wasmMod = await import('./pkg/game_wasm.js?v=escape-nusakambangan-3');
+          wasmMod = await import('./pkg/game_wasm.js?v=escape-nusakambangan-4');
         } catch (impErr) {
           loginErr.textContent = 'WASM belum dikompilasi. Jalankan: cd game_wasm && wasm-pack build --target web --out-dir ../public/pkg';
           console.error(impErr);
@@ -1360,7 +1360,7 @@
         }
 
         const wasm = await wasmMod.default({
-          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=escape-nusakambangan-3', import.meta.url),
+          module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=escape-nusakambangan-4', import.meta.url),
         });
         const initialMap = data.map_id || 'prison_block';
         const initialBridge = Boolean(data.bridge_open);
@@ -1607,6 +1607,10 @@
         animId = requestAnimationFrame(loop);
       } catch (err) {
         loginErr.textContent = `Terjadi kesalahan: ${err.message}`;
+        if (loginBox.style.display === 'none') {
+          hudEl.style.color = '#f7768e';
+          hudEl.textContent = `Gagal memuat permainan: ${err.message}`;
+        }
         console.error(err);
       } finally {
         loginBtn.disabled = false;
