@@ -1,6 +1,7 @@
 mod basis;
 mod linalg;
 mod markov;
+mod matrix_lab;
 mod slimes;
 mod sprites;
 mod vector_items;
