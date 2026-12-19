@@ -4,6 +4,7 @@ mod markov;
 mod matrix_lab;
 mod slimes;
 mod sprites;
+mod tower;
 mod vector_items;
 mod world;
 
