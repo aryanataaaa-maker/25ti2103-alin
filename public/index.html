@@ -35,9 +35,7 @@
     .dialogue-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; image-rendering: auto; pointer-events: none; user-select: none; }
     .dialogue-nameplate { position: absolute; left: 4.9%; top: 0.9%; width: 19.4%; height: 9.4%; display: flex; align-items: center; justify-content: center; padding: 0 6px; text-align: center; font-size: clamp(8.5px, 1.32vw, 13px); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #ece2cf; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
     .dialogue-portrait-slot { position: absolute; left: 5.11%; top: 19.86%; width: 18.52%; height: 64.98%; overflow: hidden; display: flex; align-items: center; justify-content: center; pointer-events: none; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.72); }
-    #dialogue-portrait-img { width: 100%; height: 100%; object-fit: cover; image-rendering: auto; display: block; transition: filter 0.2s ease; }
-    #dialogue-portrait-img.tone-saksi { filter: saturate(0.65) contrast(1.08) hue-rotate(-14deg) brightness(0.95); }
-    #dialogue-portrait-img.tone-prolog { filter: sepia(0.28) contrast(1.12) brightness(0.82); }
+    #dialogue-portrait-img { width: 100%; height: 100%; object-fit: cover; object-position: center top; image-rendering: auto; display: block; }
     #dialogue-emblem { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; background: radial-gradient(circle at 50% 42%, rgba(88, 72, 54, 0.34), rgba(16, 15, 13, 0.92)); color: #d8c39c; text-align: center; padding: 8px; }
     #dialogue-emblem.visible { display: flex; }
     #dialogue-emblem-icon { font-size: clamp(24px, 4.2vw, 44px); filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85)); }
@@ -184,7 +182,7 @@
       <img class="dialogue-bg" src="./ui/dialogue_box.png?v=1" alt="" draggable="false" />
       <div id="dialogue-speaker" class="dialogue-nameplate">TAHANAN (NPC)</div>
       <div class="dialogue-portrait-slot">
-        <img id="dialogue-portrait-img" src="./ui/portrait_tahanan_npc.png?v=1" alt="Potret Pembicara" draggable="false" />
+        <img id="dialogue-portrait-img" src="./ui/portrait_protagonis.png?v=2" alt="Potret Pembicara" draggable="false" />
         <div id="dialogue-emblem">
           <span id="dialogue-emblem-icon">📜</span>
           <span id="dialogue-emblem-tag">ARSIP</span>
@@ -1370,6 +1368,26 @@
     const dialogueCloseBtn = document.getElementById('btn-dialogue-close');
 
     const DialogueUI = (() => {
+      const PORTRAITS = {
+        darma: {
+          src: './ui/portrait_pak_darma.png?v=2',
+          alt: 'Potret Pak Darma (Tahanan Senior)',
+        },
+        saksi: {
+          src: './ui/portrait_napi_saksi.png?v=2',
+          alt: 'Potret Napi Saksi (Tahanan Muda)',
+        },
+        protagonis: {
+          src: './ui/portrait_protagonis.png?v=2',
+          alt: 'Potret Protagonis (Tahanan Muda)',
+        },
+      };
+      // Preload potret karakter agar pergantian dialog instan tanpa jeda
+      Object.values(PORTRAITS).forEach(({ src }) => {
+        const img = new Image();
+        img.src = src;
+      });
+
       let pages = [];
       let idx = 0;
       let itemGained = null;
@@ -1392,14 +1410,24 @@
         return s.length > 18 ? `${s.slice(0, 17)}…` : s;
       }
 
+      function resolveCharacterPortrait(speaker) {
+        const s = (speaker || '').toLowerCase();
+        if (s.includes('darma')) return PORTRAITS.darma;
+        if (s.includes('saksi')) return PORTRAITS.saksi;
+        if (s.includes('prolog') || s.includes('berhasil') || s.includes('protagonis')) return PORTRAITS.protagonis;
+        return null;
+      }
+
       function applyPortrait(speaker) {
         const s = (speaker || '').toLowerCase();
-        dialoguePortraitImg.className = '';
-        if (s.includes('darma') || s.includes('saksi') || s.includes('prolog') || s.includes('berhasil')) {
+        const portrait = resolveCharacterPortrait(speaker);
+        if (portrait) {
+          if (dialoguePortraitImg.getAttribute('src') !== portrait.src) {
+            dialoguePortraitImg.src = portrait.src;
+          }
+          dialoguePortraitImg.alt = portrait.alt;
           dialoguePortraitImg.style.display = 'block';
           dialogueEmblem.classList.remove('visible');
-          if (s.includes('saksi')) dialoguePortraitImg.classList.add('tone-saksi');
-          else if (s.includes('prolog') || s.includes('berhasil')) dialoguePortraitImg.classList.add('tone-prolog');
           return;
         }
         dialoguePortraitImg.style.display = 'none';
