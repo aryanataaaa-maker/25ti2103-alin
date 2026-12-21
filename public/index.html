@@ -7,13 +7,17 @@
   <style>
     * { box-sizing: border-box; user-select: none; }
     input, select, textarea { user-select: text; }
-    body { margin: 0; background: #111218; color: #e2e6f3; font-family: monospace; display: flex; flex-direction: column; height: 100dvh; overflow: hidden; touch-action: none; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #1b1e2b; font-size: 12px; flex-wrap: wrap; border-bottom: 1px solid #2e3348; }
-    .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .action-btn { padding: 6px 10px; border-radius: 4px; border: none; font-family: monospace; font-weight: bold; cursor: pointer; font-size: 12px; }
+    body { margin: 0; background: #06070a; color: #e2e6f3; font-family: monospace; width: 100vw; height: 100dvh; overflow: hidden; touch-action: none; }
+    #gba { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; image-rendering: pixelated; background: #06070a; z-index: 1; }
+    .topbar { position: fixed; top: 10px; left: 12px; right: 12px; z-index: 12; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; pointer-events: none; font-size: 11.5px; }
+    .topbar-left, .topbar-right { pointer-events: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: rgba(14, 16, 24, 0.78); backdrop-filter: blur(8px); border: 1px solid rgba(92, 102, 138, 0.42); border-radius: 8px; padding: 6px 10px; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55); }
+    .action-btn { padding: 5px 9px; border-radius: 5px; border: none; font-family: monospace; font-weight: bold; cursor: pointer; font-size: 11.5px; }
     .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     #btn-save { background: #7aa2f7; color: #1a1b26; }
-    #btn-audio { background: #31374d; color: #c0caf5; }
+    #btn-reset { background: #3b2029; color: #ff8ca0; border: 1px solid #753445; }
+    #btn-minimap, #btn-panel-toggle, #btn-fullscreen { background: #262b3d; color: #c0caf5; border: 1px solid #3f4766; }
+    #btn-minimap.on, #btn-panel-toggle.on { background: #273752; color: #7dcfff; border-color: #4f77a8; }
+    #btn-audio { background: #262b3d; color: #c0caf5; border: 1px solid #3f4766; }
     #btn-audio.on { background: #3d2430; color: #f7768e; border: 1px solid #7a3448; }
     #hp-stat { display: none; padding: 3px 8px; border-radius: 4px; background: #1e2d24; border: 1px solid #3c6b4d; color: #9ece6a; font-weight: bold; white-space: nowrap; }
     #hp-stat.visible { display: inline-flex; align-items: center; gap: 4px; }
@@ -25,29 +29,50 @@
     .modal-card h2 { margin: 0; font-size: 18px; letter-spacing: 1px; color: #f7768e; }
     .modal-card.victory h2 { color: #9ece6a; }
     .modal-card p { margin: 0; font-size: 12px; color: #c0caf5; line-height: 1.55; }
-    #dialogue-overlay { position: fixed; inset: 0; background: rgba(7, 8, 13, 0.72); display: none; justify-content: center; align-items: flex-end; z-index: 22; padding: 20px 16px 28px; }
+    #dialogue-overlay { position: fixed; inset: 0; background: rgba(5, 6, 10, 0.62); display: none; justify-content: center; align-items: flex-end; z-index: 22; padding: 16px 14px 22px; }
     #dialogue-overlay.visible { display: flex; }
-    .dialogue-card { max-width: 660px; width: 100%; background: #161822; border: 2px solid #73533d; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85); }
-    .dialogue-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #2e3348; padding-bottom: 6px; }
-    .dialogue-speaker { font-size: 13px; font-weight: bold; color: #e0af68; }
-    .dialogue-role { font-size: 11px; color: #a9b1d6; }
-    .dialogue-body { font-size: 12.5px; color: #e2e6f3; line-height: 1.55; min-height: 44px; }
-    .dialogue-item { display: none; padding: 5px 8px; border-radius: 5px; background: #1e3326; border: 1px solid #4c8c64; color: #9ece6a; font-size: 11px; font-weight: bold; }
-    .dialogue-item.visible { display: block; }
+    .dialogue-stage { position: relative; width: min(95vw, 880px); aspect-ratio: 880 / 277; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.92)); font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif; -webkit-font-smoothing: antialiased; }
+    .dialogue-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; image-rendering: auto; pointer-events: none; user-select: none; }
+    .dialogue-nameplate { position: absolute; left: 4.9%; top: 0.9%; width: 19.4%; height: 9.4%; display: flex; align-items: center; justify-content: center; padding: 0 6px; text-align: center; font-size: clamp(8.5px, 1.32vw, 13px); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #ece2cf; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+    .dialogue-portrait-slot { position: absolute; left: 5.11%; top: 19.86%; width: 18.52%; height: 64.98%; overflow: hidden; display: flex; align-items: center; justify-content: center; pointer-events: none; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.72); }
+    #dialogue-portrait-img { width: 100%; height: 100%; object-fit: cover; image-rendering: auto; display: block; transition: filter 0.2s ease; }
+    #dialogue-portrait-img.tone-saksi { filter: saturate(0.65) contrast(1.08) hue-rotate(-14deg) brightness(0.95); }
+    #dialogue-portrait-img.tone-prolog { filter: sepia(0.28) contrast(1.12) brightness(0.82); }
+    #dialogue-emblem { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; background: radial-gradient(circle at 50% 42%, rgba(88, 72, 54, 0.34), rgba(16, 15, 13, 0.92)); color: #d8c39c; text-align: center; padding: 8px; }
+    #dialogue-emblem.visible { display: flex; }
+    #dialogue-emblem-icon { font-size: clamp(24px, 4.2vw, 44px); filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85)); }
+    #dialogue-emblem-tag { font-family: monospace; font-size: clamp(7.5px, 0.95vw, 10px); letter-spacing: 0.08em; text-transform: uppercase; color: #b6a485; opacity: 0.9; }
+    .dialogue-content { position: absolute; left: 28.8%; top: 17.5%; width: 64.8%; height: 67.5%; display: flex; flex-direction: column; justify-content: space-between; padding: 2px 10px 4px 6px; cursor: pointer; }
+    .dialogue-meta-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid rgba(182, 160, 128, 0.16); padding-bottom: 3px; }
+    .dialogue-role { font-family: Georgia, serif; font-style: italic; font-size: clamp(8.5px, 1.15vw, 12px); color: #bfb095; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dialogue-meta-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    #dialogue-page { font-family: monospace; font-size: clamp(8.5px, 1.05vw, 11px); color: #cbb68e; opacity: 0.88; }
+    #btn-dialogue-close { background: rgba(24, 22, 20, 0.65); color: #cbbba0; border: 1px solid rgba(168, 146, 114, 0.4); border-radius: 3px; padding: 1px 6px; font-family: monospace; font-size: clamp(8.5px, 1vw, 11px); cursor: pointer; line-height: 1.3; }
+    #btn-dialogue-close:hover { background: rgba(96, 42, 42, 0.78); color: #fff; border-color: #d98282; }
+    .dialogue-body { flex: 1; display: flex; align-items: center; font-size: clamp(10.5px, 1.72vw, 16.5px); color: #efe8da; line-height: 1.5; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); overflow-y: auto; padding: 4px 36px 4px 0; }
+    .dialogue-item { display: none; align-self: flex-start; padding: 3px 9px; border-radius: 4px; background: rgba(28, 52, 36, 0.85); border: 1px solid rgba(124, 186, 134, 0.55); color: #b7e4b2; font-family: monospace; font-size: clamp(8.5px, 1.05vw, 11px); font-weight: bold; margin-bottom: 2px; }
+    .dialogue-item.visible { display: inline-block; }
+    .dialogue-hint { font-family: monospace; font-size: clamp(7.5px, 0.95vw, 10px); color: rgba(206, 192, 166, 0.7); letter-spacing: 0.04em; }
+    #btn-dialogue-next { position: absolute; left: 88.8%; top: 73.2%; width: 5.4%; height: 11.4%; background: transparent; border: none; border-radius: 4px; cursor: pointer; padding: 0; transition: box-shadow 0.2s ease, background 0.2s ease; animation: dlgPulse 1.6s ease-in-out infinite; }
+    #btn-dialogue-next:hover { background: rgba(232, 184, 108, 0.22); box-shadow: 0 0 12px rgba(232, 184, 108, 0.55); }
+    @keyframes dlgPulse { 0%, 100% { box-shadow: 0 0 0 rgba(232, 184, 108, 0); } 50% { box-shadow: 0 0 10px rgba(232, 184, 108, 0.42); } }
     .obj-list { display: flex; flex-direction: column; gap: 5px; }
     .obj-item { padding: 5px 8px; border-radius: 5px; background: #161722; border-left: 3px solid #565f89; font-size: 11px; color: #c0caf5; line-height: 1.35; }
     .obj-item.done { border-left-color: #9ece6a; color: #9ece6a; text-decoration: line-through; opacity: 0.78; }
     .obj-item.optional { border-left-color: #7dcfff; }
     .badge-stealth { background: #1b2234; color: #7dcfff; }
     .badge-alert { background: #3b1c26; color: #ff7a90; }
-    #level-select { padding: 5px 8px; border-radius: 4px; border: 1px solid #565f89; background: #1a1b26; color: #c0caf5; font-family: monospace; font-size: 12px; cursor: pointer; }
+    #level-select { padding: 4px 7px; border-radius: 5px; border: 1px solid #4e587d; background: rgba(20, 22, 34, 0.92); color: #c0caf5; font-family: monospace; font-size: 11.5px; cursor: pointer; max-width: 240px; }
     #level-select:disabled { opacity: 0.5; cursor: not-allowed; }
-    .workspace { flex: 1; display: flex; justify-content: center; align-items: flex-start; gap: 16px; padding: 12px 14px; min-height: 0; overflow-y: auto; }
-    .screen { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; min-width: 0; }
-    canvas { width: 100%; max-width: 680px; max-height: 70dvh; aspect-ratio: 3/2; image-rendering: pixelated; border: 4px solid #414868; border-radius: 8px; background: #11131c; }
-    #hud { font-size: 12px; color: #a9b1d6; text-align: center; margin: 8px 0 0; max-width: 680px; line-height: 1.4; }
-    .side-panel { display: none; width: 370px; flex-shrink: 0; background: #24283b; border: 2px solid #414868; border-radius: 8px; padding: 12px; font-size: 12px; max-height: calc(100dvh - 70px); overflow-y: auto; }
+    #hud { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 12; font-size: 12px; color: #c0caf5; text-align: center; margin: 0; max-width: min(92vw, 760px); line-height: 1.4; background: rgba(10, 12, 18, 0.82); backdrop-filter: blur(6px); border: 1px solid rgba(92, 102, 138, 0.42); border-radius: 999px; padding: 6px 16px; pointer-events: none; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); }
+    #minimap-box { position: fixed; bottom: 56px; left: 12px; z-index: 13; display: none; flex-direction: column; gap: 5px; background: rgba(12, 14, 21, 0.84); backdrop-filter: blur(8px); border: 1px solid rgba(104, 114, 152, 0.5); border-radius: 8px; padding: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65); }
+    #minimap-box.visible { display: flex; }
+    #minimap-title { font-size: 10.5px; color: #e0af68; font-weight: bold; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    #minimap-canvas { width: 180px; height: 132px; image-rendering: pixelated; border: 1px solid #353b54; border-radius: 4px; background: #06070a; display: block; }
+    .minimap-legend { display: flex; gap: 8px; flex-wrap: wrap; font-size: 9.5px; color: #a9b1d6; }
+    .side-panel { position: fixed; top: 58px; right: 12px; z-index: 13; display: none; width: 350px; background: rgba(22, 25, 38, 0.86); backdrop-filter: blur(10px); border: 1px solid rgba(96, 108, 148, 0.55); border-radius: 10px; padding: 12px; font-size: 12px; max-height: calc(100dvh - 116px); overflow-y: auto; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65); }
     .side-panel.visible { display: flex; flex-direction: column; gap: 10px; }
+    .side-panel.collapsed { display: none !important; }
     .panel-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
     .panel-header h4 { margin: 0; font-size: 13px; color: #c0caf5; }
     .card { background: #1a1b26; border: 1px solid #3b4261; border-radius: 6px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -106,11 +131,12 @@
     #sign-box.visible { display: flex; }
     #battle-box { display: none; }
     #battle-box.visible { display: flex; }
-    .controls { display: none; height: 26dvh; padding: 10px 24px; justify-content: space-between; align-items: center; background: #24283b; }
+    .controls { position: fixed; bottom: 52px; left: 14px; right: 14px; z-index: 14; display: none; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+    .controls > * { pointer-events: auto; }
     @media (pointer: coarse) { .controls { display: flex; } }
-    @media (max-width: 960px) {
-      .workspace { flex-direction: column; align-items: center; }
-      .side-panel { width: 100%; max-width: 680px; max-height: none; }
+    @media (max-width: 760px) {
+      .side-panel { width: calc(100vw - 24px); max-height: 55dvh; }
+      #hud { font-size: 11px; padding: 5px 12px; }
     }
     .dpad { display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px); gap: 4px; }
     .btn { background: #414868; border: none; border-radius: 8px; color: #fff; font-size: 18px; touch-action: none; }
@@ -153,20 +179,42 @@
     </div>
   </div>
 
-  <div id="dialogue-overlay" role="dialog" aria-modal="true" aria-label="Dialog Prolog Penjara">
-    <div class="dialogue-card">
-      <div class="dialogue-head">
-        <div>
-          <div id="dialogue-speaker" class="dialogue-speaker">Pak Darma</div>
-          <div id="dialogue-role" class="dialogue-role">Tahanan Senior — Sel 02</div>
+  <div id="dialogue-overlay" role="dialog" aria-modal="true" aria-label="Dialog Percakapan">
+    <div class="dialogue-stage">
+      <img class="dialogue-bg" src="./ui/dialogue_box.png?v=1" alt="" draggable="false" />
+      <div id="dialogue-speaker" class="dialogue-nameplate">TAHANAN (NPC)</div>
+      <div class="dialogue-portrait-slot">
+        <img id="dialogue-portrait-img" src="./ui/portrait_tahanan_npc.png?v=1" alt="Potret Pembicara" draggable="false" />
+        <div id="dialogue-emblem">
+          <span id="dialogue-emblem-icon">📜</span>
+          <span id="dialogue-emblem-tag">ARSIP</span>
         </div>
-        <span id="dialogue-page" class="badge badge-locked">1 / 1</span>
       </div>
-      <div id="dialogue-body" class="dialogue-body"></div>
-      <div id="dialogue-item" class="dialogue-item"></div>
-      <div class="btn-row" style="justify-content:flex-end;">
-        <button id="btn-dialogue-next" class="action-btn" style="background:#e0af68;color:#1a1b26;" type="button">Lanjut (E / Spasi)</button>
-        <button id="btn-dialogue-close" class="action-btn btn-secondary" type="button">Tutup</button>
+      <div id="dialogue-content" class="dialogue-content" title="Klik atau tekan E / Spasi untuk lanjut">
+        <div class="dialogue-meta-row">
+          <div id="dialogue-role" class="dialogue-role">Tahanan Senior — Sel 02</div>
+          <div class="dialogue-meta-actions">
+            <span id="dialogue-page">1 / 1</span>
+            <button id="btn-dialogue-close" type="button" title="Tutup dialog (Esc)">✕</button>
+          </div>
+        </div>
+        <div id="dialogue-body" class="dialogue-body"></div>
+        <div id="dialogue-item" class="dialogue-item"></div>
+        <div id="dialogue-hint" class="dialogue-hint">Klik atau tekan [E / Spasi] untuk lanjut · [Esc] Tutup</div>
+      </div>
+      <button id="btn-dialogue-next" type="button" aria-label="Lanjut dialog" title="Lanjut (E / Spasi)"></button>
+    </div>
+  </div>
+
+  <div id="reset-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Konfirmasi Reset Progres">
+    <div class="modal-card">
+      <h2>🔄 RESET PROGRES PERMAINAN?</h2>
+      <p>
+        Seluruh progres akun ini di <code>game.db</code> (area saat ini, vektor Bab 4, status jembatan, koleksi slime liar, cuaca, dan riwayat duel) serta progres Prolog Penjara akan dikembalikan ke awal <strong>Sel 01 (Area 0A)</strong>.
+      </p>
+      <div class="btn-row" style="justify-content:center;">
+        <button id="btn-reset-confirm" class="action-btn btn-attack" type="button" style="flex:0 0 auto;padding:8px 14px;">Ya, Reset ke Awal</button>
+        <button id="btn-reset-cancel" class="action-btn btn-secondary" type="button" style="padding:8px 14px;">Batal</button>
       </div>
     </div>
   </div>
@@ -185,38 +233,58 @@
     </div>
   </div>
 
+  <canvas id="gba" width="240" height="160"></canvas>
+
   <div class="topbar">
-    <span id="status">Belum login</span>
-    <div class="topbar-right">
+    <div class="topbar-left">
+      <span id="status">Belum login</span>
       <span id="hp-stat">❤️ HP 100/100</span>
       <span id="spotted-stat">👁 0</span>
       <span id="save-msg"></span>
+    </div>
+    <div class="topbar-right">
+      <button id="btn-minimap" class="action-btn" type="button" title="Buka/Tutup Minimap Fog-of-War (M)" disabled>🗺️ Peta (M)</button>
+      <button id="btn-panel-toggle" class="action-btn on" type="button" title="Lipat/Buka Panel Samping (Tab)" disabled>📋 Panel</button>
       <button id="btn-audio" class="action-btn" type="button" title="Aktifkan/Matikan Audio Horor">🔇 Audio</button>
       <select id="level-select" aria-label="Pilih Area / Lantai" disabled>
-        <option value="prison_block">Area 0: Prolog Penjara (Blok Isolasi)</option>
-        <option value="vector_valley">Area 1: Kompleks Penjara Luar (Bab 3 - Vector Valley)</option>
-        <option value="vector_bridge">Area 2: Hutan &amp; Rawa Jembatan (Bab 4 - Jembatan Vektor)</option>
-        <option value="tower_courtyard">Area 3: Pelataran Menara &amp; Pesisir (Bab 5 - Rantai Markov)</option>
+        <option value="prison_block">Area 0A: Blok Sel, Dapur &amp; Kantor Sipir</option>
+        <option value="prison_hall">Area 0B: Aula Oktagonal, Kanal &amp; Sumur</option>
+        <option value="prison_caves">Area 0C: Labirin Gua &amp; Kawuk Pengintai</option>
+        <option value="vector_valley">Area 1: Penjara Luar (Bab 3 - Vector Valley)</option>
+        <option value="vector_bridge">Area 2: Hutan &amp; Rawa (Bab 4 - Jembatan Vektor)</option>
+        <option value="tower_courtyard">Area 3: Pelataran Menara &amp; Perahu (Bab 5 - Rantai Markov)</option>
       </select>
-      <button id="btn-save" class="action-btn" disabled>💾 Simpan ke SQLite</button>
+      <button id="btn-save" class="action-btn" disabled>💾 Simpan</button>
+      <button id="btn-reset" class="action-btn" title="Reset Progres Akun ke Awal" disabled>🔄 Reset</button>
+      <button id="btn-fullscreen" class="action-btn" type="button" title="Mode Layar Penuh (Fullscreen)">⛶</button>
     </div>
   </div>
 
-  <div class="workspace">
-    <div class="screen">
-      <canvas id="gba" width="240" height="160"></canvas>
-      <p id="hud">Login untuk mulai bermain.</p>
-    </div>
+  <p id="hud">Login untuk mulai bermain.</p>
 
-    <!-- Panel Area 0: Prolog Blok Isolasi Penjara Nusakambangan -->
+  <div id="minimap-box" aria-label="Minimap Fog of War">
+    <div id="minimap-title">
+      <span id="minimap-zone">Denah Penjara (Fog of War)</span>
+      <span class="muted">[M]</span>
+    </div>
+    <canvas id="minimap-canvas" width="180" height="132"></canvas>
+    <div class="minimap-legend">
+      <span style="color:#ff9e64;">■ Kamu</span>
+      <span style="color:#9ece6a;">■ Pintu</span>
+      <span style="color:#7dcfff;">■ Item</span>
+      <span style="color:#f7768e;">■ Ancaman</span>
+    </div>
+  </div>
+
+    <!-- Panel Area 0: Prolog Kompleks Penjara Nusakambangan (0A / 0B / 0C) -->
     <aside id="prison-panel" class="side-panel" aria-label="Panel Prolog Penjara">
       <div class="panel-header">
-        <h4>Prolog: Blok Isolasi Penjara</h4>
+        <h4 id="prison-panel-title">Prolog: Blok Sel &amp; Dapur</h4>
         <span id="stealth-badge" class="badge badge-stealth">🕶️ Aman</span>
       </div>
 
-      <div class="target-note">
-        Anda dijebak dan masuk <strong>Daftar Pemindahan Tengah Malam</strong>. Hindari sorotan senter Sipir Patroli (Bab 3.2, <em>dot product</em>), manfaatkan ceruk bayangan gelap, dan bobol Gerbang Blok Timur!
+      <div id="prison-panel-note" class="target-note">
+        Anda dijebak dan masuk <strong>Daftar Pemindahan Tengah Malam</strong>. Buka Sel 01, pilih rute (Kantor Kepala Sipir atau Jalur Servis Dapur), lewati Aula Oktagonal/Kanal, lalu hadapi Labirin Gua menuju Area 1!
       </div>
 
       <div class="card">
@@ -382,7 +450,6 @@
         </div>
       </div>
     </aside>
-  </div>
 
   <div class="controls">
     <div class="dpad">
@@ -523,6 +590,8 @@
       hpStatEl.classList.remove('danger');
       gameoverOverlay.classList.remove('visible');
       escapeOverlay.classList.remove('visible');
+      resetOverlay.classList.remove('visible');
+      minimapBox.classList.remove('visible');
       DialogueUI.close();
       HorrorAudio.mute();
       prisonPanel.classList.remove('visible');
@@ -530,6 +599,9 @@
       courtyardPanel.classList.remove('visible');
       levelSelect.disabled = true;
       saveBtn.disabled = true;
+      resetBtn.disabled = true;
+      minimapBtn.disabled = true;
+      panelToggleBtn.disabled = true;
       loginBox.style.display = '';
       statusEl.textContent = 'Belum login';
       saveMsgEl.textContent = '';
@@ -674,18 +746,24 @@
       }
     }
 
+    function isPrisonZone(mapId) {
+      return mapId === 'prison_block' || mapId === 'prison_hall' || mapId === 'prison_caves';
+    }
+
     function updateNearbyButton(nearby, mapId = '') {
-      if (mapId === 'prison_block') {
+      if (isPrisonZone(mapId)) {
         const labels = {
           wall_note: '📝 Baca Coretan Dinding Sel 01 (Tekan E)',
           darma: '🗣️ Bicara dengan Pak Darma — Sel 02 (Tekan E)',
           cell_door: '🔓 Buka Pintu Jeruji Sel 01 (Tekan E)',
           saksi: '🗣️ Bicara dengan Napi Saksi — Sel 03 (Tekan E)',
-          claw_marks: '🐾 Periksa Bekas Cakaran Dinding Utara (Tekan E)',
-          generator: '⚡ Sakelar Generator Cadangan Selatan (Tekan E)',
+          hearth: '🔥 Periksa Tungku Dapur Penjara (Tekan E)',
           evidence: '📂 Ambil Berkas Bukti & Daftar Pemindahan (Tekan E)',
-          keycard: '💳 Ambil Kartu Akses Sipir (Tekan E)',
-          gate_panel: '🚪 Aktifkan Panel Gerbang Blok Timur (Tekan E)',
+          keycard: '💳 Ambil Kartu Akses Kepala Sipir (Tekan E)',
+          gate_panel: '🚪 Aktifkan Panel Gerbang Utama Blok Sel (Tekan E)',
+          well_lore: '🕳️ Periksa Sumur Batu 4 Pilar (Tekan E)',
+          generator: '⚡ Tuas Generator Timur Laut (Tekan E)',
+          claw_marks: '🐾 Periksa Bekas Cakaran & Catatan Korban Gua (Tekan E)',
         };
         if (labels[nearby]) {
           prisonInteractBtn.disabled = false;
@@ -719,8 +797,23 @@
 
     function renderPrisonPanelUI(state, spotted) {
       if (!state) return;
+      const zone = state.zone || 'prison_block';
+      if (zone === 'prison_caves') {
+        prisonPanelTitle.textContent = 'Area 0C: Labirin Gua & Kawuk';
+        prisonPanelNote.innerHTML =
+          'Anda berada di <strong>Labirin Gua Bawah Tanah</strong>! Seekor <strong>Kawuk Pengintai</strong> berpatroli di ruang gua tengah—hindari dan capai <strong>Tangga Spiral Batu</strong> di timur untuk keluar ke Area 1!';
+      } else if (zone === 'prison_hall') {
+        prisonPanelTitle.textContent = 'Area 0B: Aula Oktagonal & Kanal';
+        prisonPanelNote.innerHTML =
+          'Lintasi <strong>Aula Oktagonal</strong> (6 anglo api) atau menyelinap lewat <strong>Saluran Air Selatan</strong>. Matikan <strong>Tuas Generator</strong> di Aula Sumur Timur Laut untuk meredupkan senter sipir!';
+      } else {
+        prisonPanelTitle.textContent = 'Area 0A: Blok Sel & Dapur';
+        prisonPanelNote.innerHTML =
+          'Buka Sel 01, lalu pilih rute: ambil <strong>Kartu Akses</strong> di <strong>Kantor Kepala Sipir</strong> (barat bawah) untuk Gerbang Utama, atau menyelinap lewat <strong>Jalur Servis Dapur</strong>!';
+      }
+
       if (spotted) {
-        stealthBadge.textContent = '🚨 TERDETEKSI SIPIR!';
+        stealthBadge.textContent = zone === 'prison_caves' ? '⚠️ KAWUK MENGEJAR!' : '🚨 TERDETEKSI SIPIR!';
         stealthBadge.className = 'badge badge-alert';
       } else if (state.in_shadow) {
         stealthBadge.textContent = '🌑 Tersembunyi di Bayangan';
@@ -729,16 +822,19 @@
         stealthBadge.textContent = '⚡ Lampu Redup (Stealth+)';
         stealthBadge.className = 'badge badge-stealth';
       } else {
-        stealthBadge.textContent = '🕶️ Waspada Senter Sipir';
+        stealthBadge.textContent = zone === 'prison_caves' ? '🐾 Waspada Kawuk Gua' : '🕶️ Waspada Senter Sipir';
         stealthBadge.className = 'badge badge-stealth';
       }
 
+      const passedBlock = zone === 'prison_hall' || zone === 'prison_caves';
+      const inCaves = zone === 'prison_caves';
       const objectives = [
-        { done: state.has_lockpick, text: 'Bicara dengan Pak Darma di jeruji bawah Sel 01 (dapatkan Kawat Kunci)' },
-        { done: state.cell_unlocked, text: 'Buka pintu jeruji kanan Sel 01 dengan Kawat Kunci' },
-        { done: state.has_keycard, text: 'Menyelinap ke Pos Jaga Timur Laut & ambil Kartu Akses Sipir' },
-        { done: state.has_evidence, optional: true, text: '(Opsional) Ambil Berkas Bukti di Ruang Arsip untuk True Ending' },
-        { done: state.gate_unlocked, text: 'Aktifkan Panel Gerbang Blok Timur lalu lewati gerbang menuju Area 1' },
+        { done: state.has_lockpick || passedBlock, text: 'Bicara dengan Pak Darma di jeruji bawah Sel 01 (Kawat Kunci)' },
+        { done: state.cell_unlocked || passedBlock, text: 'Buka pintu jeruji kanan Sel 01 & jelajahi Blok Sel / Dapur' },
+        { done: state.has_evidence, optional: true, text: '(Opsional) Ambil Berkas Bukti di Kantor Sipir (barat bawah) → True Ending' },
+        { done: passedBlock, text: 'Masuk ke Area 0B (Aula Oktagonal / Saluran Air) via Gerbang Utama atau Servis' },
+        { done: inCaves, text: 'Lintasi Area 0B menuju gerbang timur Labirin Gua Bawah Tanah (Area 0C)' },
+        { done: false, text: 'Hindari Kawuk Pengintai di gua & naik Tangga Spiral Batu menuju Area 1' },
       ];
       prisonObjList.innerHTML = objectives
         .map((o) => {
@@ -811,10 +907,19 @@
       buildBridgeBtn.disabled = ownedItems.length < 2;
     }
 
+    let panelCollapsed = false;
+    function applyPanelCollapse() {
+      for (const p of [prisonPanel, bridgePanel, courtyardPanel]) {
+        p.classList.toggle('collapsed', panelCollapsed);
+      }
+      panelToggleBtn.classList.toggle('on', !panelCollapsed);
+    }
+
     function syncLevelAndPanelsUI(mapId, bridgeOpen) {
-      prisonPanel.classList.toggle('visible', mapId === 'prison_block');
+      prisonPanel.classList.toggle('visible', isPrisonZone(mapId));
       bridgePanel.classList.toggle('visible', mapId === 'vector_bridge');
       courtyardPanel.classList.toggle('visible', mapId === 'tower_courtyard');
+      applyPanelCollapse();
       if (levelSelect.value !== mapId) {
         levelSelect.value = mapId;
       }
@@ -837,7 +942,7 @@
     async function handleInteract() {
       if (!engine || engine.is_in_battle()) return;
       const mapId = engine.get_map_id();
-      if (mapId !== 'tower_courtyard' && mapId !== 'prison_block') return;
+      if (mapId !== 'tower_courtyard' && !isPrisonZone(mapId)) return;
       const nearby = engine.get_nearby_interactable();
       const prefix = nearby === 'trainer' ? 'duel-trainer' : 'wild-slime';
       const raw = engine.interact(makeBattleId(prefix));
@@ -959,6 +1064,12 @@
 
     window.addEventListener('keydown', (e) => {
       if (!engine || isTypingElement(e.target)) return;
+      if (resetOverlay.classList.contains('visible')) {
+        if (e.code === 'Escape') {
+          resetOverlay.classList.remove('visible');
+        }
+        return;
+      }
       if (DialogueUI.isOpen()) {
         if (e.code === 'KeyE' || e.code === 'Space' || e.code === 'Enter') {
           e.preventDefault();
@@ -967,6 +1078,17 @@
           e.preventDefault();
           DialogueUI.close();
         }
+        return;
+      }
+      if (e.code === 'KeyM') {
+        e.preventDefault();
+        MinimapUI.toggle();
+        return;
+      }
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        panelCollapsed = !panelCollapsed;
+        applyPanelCollapse();
         return;
       }
       if (e.code === 'KeyE') {
@@ -1088,11 +1210,149 @@
       syncLevelAndPanelsUI(engine.get_map_id(), engine.is_bridge_open());
     });
 
+    const gbaCanvas = document.getElementById('gba');
     const prisonPanel = document.getElementById('prison-panel');
+    const prisonPanelTitle = document.getElementById('prison-panel-title');
+    const prisonPanelNote = document.getElementById('prison-panel-note');
     const stealthBadge = document.getElementById('stealth-badge');
     const prisonObjList = document.getElementById('prison-obj-list');
     const prisonInvList = document.getElementById('prison-inv-list');
     const prisonInteractBtn = document.getElementById('btn-prison-interact');
+
+    const minimapBox = document.getElementById('minimap-box');
+    const minimapZoneEl = document.getElementById('minimap-zone');
+    const minimapCanvas = document.getElementById('minimap-canvas');
+    const minimapBtn = document.getElementById('btn-minimap');
+    const panelToggleBtn = document.getElementById('btn-panel-toggle');
+    const fullscreenBtn = document.getElementById('btn-fullscreen');
+    const resetBtn = document.getElementById('btn-reset');
+    const resetOverlay = document.getElementById('reset-overlay');
+    const resetConfirmBtn = document.getElementById('btn-reset-confirm');
+    const resetCancelBtn = document.getElementById('btn-reset-cancel');
+
+    function syncViewportSize() {
+      if (!engine) return;
+      const vw = Math.max(320, window.innerWidth);
+      const vh = Math.max(240, window.innerHeight);
+      const scale = Math.max(2, Math.round(Math.min(vw / 400, vh / 225)));
+      const fbW = Math.max(240, Math.min(560, Math.ceil(vw / scale)));
+      const fbH = Math.max(160, Math.min(360, Math.ceil(vh / scale)));
+      engine.resize_viewport(fbW, fbH);
+      const actualW = engine.get_fb_width();
+      const actualH = engine.get_fb_height();
+      if (gbaCanvas.width !== actualW || gbaCanvas.height !== actualH) {
+        gbaCanvas.width = actualW;
+        gbaCanvas.height = actualH;
+      }
+    }
+    window.addEventListener('resize', () => syncViewportSize());
+
+    const MinimapUI = (() => {
+      const mctx = minimapCanvas.getContext('2d');
+      let open = true;
+
+      function setOpen(val) {
+        open = val;
+        minimapBox.classList.toggle('visible', open && Boolean(engine));
+        minimapBtn.classList.toggle('on', open);
+      }
+
+      function render(snap) {
+        if (!open || !snap) return;
+        const { cols, rows, tiles, explored, player_tx, player_ty, markers, map_id } = snap;
+        const zoneNames = {
+          prison_block: 'Area 0A — Blok Sel & Dapur',
+          prison_hall: 'Area 0B — Aula & Saluran Air',
+          prison_caves: 'Area 0C — Labirin Gua',
+          vector_valley: 'Area 1 — Penjara Luar',
+          vector_bridge: 'Area 2 — Hutan & Rawa',
+          tower_courtyard: 'Area 3 — Pelataran Menara',
+        };
+        minimapZoneEl.textContent = zoneNames[map_id] || map_id;
+
+        const cw = Math.max(4, Math.floor(180 / cols));
+        const ch = Math.max(4, Math.floor(132 / rows));
+        const w = cols * cw;
+        const h = rows * ch;
+        if (minimapCanvas.width !== w || minimapCanvas.height !== h) {
+          minimapCanvas.width = w;
+          minimapCanvas.height = h;
+          minimapCanvas.style.width = `${w}px`;
+          minimapCanvas.style.height = `${h}px`;
+        }
+
+        mctx.fillStyle = '#06070a';
+        mctx.fillRect(0, 0, w, h);
+
+        for (let ty = 0; ty < rows; ty += 1) {
+          for (let tx = 0; tx < cols; tx += 1) {
+            const i = ty * cols + tx;
+            if (!explored[i]) continue;
+            const t = tiles[i];
+            if (t === 20) continue;
+            let color = '#444b5e';
+            if (t === 1 || t === 12 || t === 26) color = '#1e222e';
+            else if (t === 13 || t === 14) color = '#856c5c';
+            else if (t === 15) color = '#1a2033';
+            else if (t === 16 || t === 27 || t === 28 || t === 4) color = '#73daca';
+            else if (t === 5 || t === 22) color = '#1f4e66';
+            else if (t === 6 || t === 23) color = '#9c6e3c';
+            else if (t === 21) color = '#2b3040';
+            else if (t === 24) color = '#3c8ab0';
+            else if (t === 25) color = '#5e4e3e';
+            else if (t === 10) color = '#4f3a26';
+            else if (t === 0 || t === 8) color = '#364d3e';
+            else if (t === 17 || t === 19) color = '#735a42';
+            mctx.fillStyle = color;
+            mctx.fillRect(tx * cw, ty * ch, cw, ch);
+          }
+        }
+
+        for (const m of markers || []) {
+          const i = m.ty * cols + m.tx;
+          if (!explored[i] && m.kind !== 'exit') continue;
+          mctx.fillStyle = m.kind === 'enemy'
+            ? '#f7768e'
+            : m.kind === 'exit'
+              ? '#9ece6a'
+              : m.kind === 'evidence'
+                ? '#e0af68'
+                : '#7dcfff';
+          mctx.fillRect(m.tx * cw, m.ty * ch, cw, ch);
+        }
+
+        mctx.fillStyle = '#ff9e64';
+        mctx.fillRect(player_tx * cw - 1, player_ty * ch - 1, cw + 2, ch + 2);
+      }
+
+      return {
+        toggle() { setOpen(!open); },
+        setOpen,
+        isOpen() { return open; },
+        render,
+      };
+    })();
+
+    minimapBtn.addEventListener('click', () => MinimapUI.toggle());
+    panelToggleBtn.addEventListener('click', () => {
+      panelCollapsed = !panelCollapsed;
+      applyPanelCollapse();
+    });
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+    resetBtn.addEventListener('click', () => {
+      if (!engine) return;
+      mask = 0;
+      resetOverlay.classList.add('visible');
+    });
+    resetCancelBtn.addEventListener('click', () => {
+      resetOverlay.classList.remove('visible');
+    });
 
     const dialogueOverlay = document.getElementById('dialogue-overlay');
     const dialogueSpeakerEl = document.getElementById('dialogue-speaker');
@@ -1100,6 +1360,12 @@
     const dialoguePageEl = document.getElementById('dialogue-page');
     const dialogueBodyEl = document.getElementById('dialogue-body');
     const dialogueItemEl = document.getElementById('dialogue-item');
+    const dialogueHintEl = document.getElementById('dialogue-hint');
+    const dialogueContentEl = document.getElementById('dialogue-content');
+    const dialoguePortraitImg = document.getElementById('dialogue-portrait-img');
+    const dialogueEmblem = document.getElementById('dialogue-emblem');
+    const dialogueEmblemIcon = document.getElementById('dialogue-emblem-icon');
+    const dialogueEmblemTag = document.getElementById('dialogue-emblem-tag');
     const dialogueNextBtn = document.getElementById('btn-dialogue-next');
     const dialogueCloseBtn = document.getElementById('btn-dialogue-close');
 
@@ -1108,11 +1374,70 @@
       let idx = 0;
       let itemGained = null;
 
+      function formatNameplate(speaker) {
+        const s = (speaker || 'NARASI').trim();
+        if (s.toLowerCase().includes('pak darma')) return 'PAK DARMA (NPC)';
+        if (s.toLowerCase().includes('napi saksi')) return 'NAPI SAKSI (NPC)';
+        if (s.toLowerCase().includes('prolog')) return 'PROLOG PENJARA';
+        if (s.toLowerCase().includes('berhasil')) return 'PELARIAN';
+        if (s.toLowerCase().includes('berkas')) return 'BERKAS BUKTI';
+        if (s.toLowerCase().includes('kartu akses')) return 'KARTU AKSES';
+        if (s.toLowerCase().includes('gerbang')) return 'PANEL GERBANG';
+        if (s.toLowerCase().includes('jeruji')) return 'PINTU SEL 01';
+        if (s.toLowerCase().includes('generator')) return 'GENERATOR';
+        if (s.toLowerCase().includes('sumur')) return 'SUMUR BATU';
+        if (s.toLowerCase().includes('cakaran')) return 'JEJAK KAWUK';
+        if (s.toLowerCase().includes('tungku')) return 'TUNGKU DAPUR';
+        if (s.toLowerCase().includes('coretan')) return 'CATATAN SEL';
+        return s.length > 18 ? `${s.slice(0, 17)}…` : s;
+      }
+
+      function applyPortrait(speaker) {
+        const s = (speaker || '').toLowerCase();
+        dialoguePortraitImg.className = '';
+        if (s.includes('darma') || s.includes('saksi') || s.includes('prolog') || s.includes('berhasil')) {
+          dialoguePortraitImg.style.display = 'block';
+          dialogueEmblem.classList.remove('visible');
+          if (s.includes('saksi')) dialoguePortraitImg.classList.add('tone-saksi');
+          else if (s.includes('prolog') || s.includes('berhasil')) dialoguePortraitImg.classList.add('tone-prolog');
+          return;
+        }
+        dialoguePortraitImg.style.display = 'none';
+        dialogueEmblem.classList.add('visible');
+        if (s.includes('cakaran')) {
+          dialogueEmblemIcon.textContent = '🐾';
+          dialogueEmblemTag.textContent = 'JEJAK KAWUK';
+        } else if (s.includes('berkas')) {
+          dialogueEmblemIcon.textContent = '📂';
+          dialogueEmblemTag.textContent = 'ARSIP RAHASIA';
+        } else if (s.includes('kartu')) {
+          dialogueEmblemIcon.textContent = '💳';
+          dialogueEmblemTag.textContent = 'AKSES SIPIR';
+        } else if (s.includes('generator')) {
+          dialogueEmblemIcon.textContent = '⚡';
+          dialogueEmblemTag.textContent = 'LISTRIK BLOK';
+        } else if (s.includes('gerbang') || s.includes('jeruji')) {
+          dialogueEmblemIcon.textContent = '🔐';
+          dialogueEmblemTag.textContent = 'KEAMANAN';
+        } else if (s.includes('sumur')) {
+          dialogueEmblemIcon.textContent = '🕳️';
+          dialogueEmblemTag.textContent = 'SUMUR TUA';
+        } else if (s.includes('tungku')) {
+          dialogueEmblemIcon.textContent = '🔥';
+          dialogueEmblemTag.textContent = 'DAPUR BLOK';
+        } else {
+          dialogueEmblemIcon.textContent = '📜';
+          dialogueEmblemTag.textContent = 'CATATAN';
+        }
+      }
+
       function renderPage() {
         dialoguePageEl.textContent = `${idx + 1} / ${pages.length}`;
         dialogueBodyEl.textContent = pages[idx] || '';
         const isLast = idx >= pages.length - 1;
-        dialogueNextBtn.textContent = isLast ? 'Selesai (E / Spasi)' : 'Lanjut (E / Spasi)';
+        dialogueHintEl.textContent = isLast
+          ? 'Klik atau tekan [E / Spasi] untuk selesai'
+          : 'Klik atau tekan [E / Spasi] untuk lanjut · [Esc] Tutup';
         if (isLast && itemGained) {
           dialogueItemEl.textContent = `🎒 Item Diperoleh: ${itemGained}`;
           dialogueItemEl.classList.add('visible');
@@ -1125,8 +1450,9 @@
         pages = Array.isArray(pageList) && pageList.length > 0 ? pageList : ['...'];
         idx = 0;
         itemGained = gained || null;
-        dialogueSpeakerEl.textContent = speaker || 'Narasi';
-        dialogueRoleEl.textContent = role || '';
+        dialogueSpeakerEl.textContent = formatNameplate(speaker);
+        dialogueRoleEl.textContent = role ? `${speaker} — ${role}` : (speaker || '');
+        applyPortrait(speaker);
         renderPage();
         dialogueOverlay.classList.add('visible');
         if (engine) engine.set_dialogue_paused(true);
@@ -1159,7 +1485,14 @@
 
     prisonInteractBtn.addEventListener('click', () => handleInteract());
     dialogueNextBtn.addEventListener('click', () => DialogueUI.advance());
-    dialogueCloseBtn.addEventListener('click', () => DialogueUI.close());
+    dialogueContentEl.addEventListener('click', (e) => {
+      if (e.target === dialogueCloseBtn) return;
+      DialogueUI.advance();
+    });
+    dialogueCloseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      DialogueUI.close();
+    });
 
     const hpStatEl = document.getElementById('hp-stat');
     const audioBtn = document.getElementById('btn-audio');
@@ -1409,23 +1742,75 @@
         loginBox.style.display = 'none';
         gameoverOverlay.classList.remove('visible');
         escapeOverlay.classList.remove('visible');
+        resetOverlay.classList.remove('visible');
         DialogueUI.close();
         saveBtn.disabled = false;
+        resetBtn.disabled = false;
+        minimapBtn.disabled = false;
+        panelToggleBtn.disabled = false;
         levelSelect.disabled = false;
+        syncViewportSize();
+        MinimapUI.setOpen(true);
         HorrorAudio.enableIfDefault();
         if (initialMap === 'prison_block') {
           DialogueUI.open(
-            'Prolog — Blok Isolasi Tua Nusakambangan',
-            'Malam Badai di Sel 01',
+            'Prolog — Kompleks Penjara Nusakambangan',
+            'Area 0A: Malam Badai di Sel 01',
             [
-              'Anda dijebak atas tuduhan yang tak pernah Anda lakukan dan dibuang ke Blok Isolasi Tua Pulau Nusakambangan.',
-              'Barusan petir menyambar gardu luar—listrik penjara melemah. Terdengar bisikan mendesak dari tahanan di jeruji bawah Sel 01... Dekati jeruji bawah dan tekan E.',
+              'Anda dijebak atas tuduhan yang tak pernah Anda lakukan dan dibuang ke Blok Sel Tua Pulau Nusakambangan.',
+              'Petir barusan melemahkan listrik blok penjara. Terdengar bisikan mendesak dari tahanan di jeruji bawah Sel 01... Dekati jeruji bawah dan tekan E! (Tekan M untuk Minimap, Tab untuk lipat panel).',
             ],
           );
         }
 
-        const ctx = document.getElementById('gba').getContext('2d');
+        resetConfirmBtn.onclick = async () => {
+          if (!engine) return;
+          resetConfirmBtn.disabled = true;
+          try {
+            const resp = await fetch('/api/reset', { method: 'POST' });
+            if (resp.status === 401) {
+              handleUnauthorized();
+              return;
+            }
+            if (!resp.ok) {
+              showTransientSaveMsg('Gagal mereset progres di server.', true);
+              return;
+            }
+            const fresh = await resp.json();
+            engine.reset_all();
+            syncViewportSize();
+            spottedCount = 0;
+            wasSpotted = false;
+            spottedStatEl.textContent = '👁 0';
+            currentCatches = Array.isArray(fresh.catches) && fresh.catches.length > 0
+              ? fresh.catches
+              : [SLIME_FALLBACK.slime_tunas, SLIME_FALLBACK.slime_bara];
+            currentBattleLogs = [];
+            lastVectorKey = null;
+            lastMapId = null;
+            lastBridgeOpen = null;
+            lastNearby = null;
+            signBox.classList.remove('visible');
+            gameoverOverlay.classList.remove('visible');
+            escapeOverlay.classList.remove('visible');
+            resetOverlay.classList.remove('visible');
+            renderBattleSnapshotUI(null);
+            renderWeatherUI(fresh.current_weather || 'Cerah');
+            renderSlimeCollectionUI();
+            renderBattleLogsUI();
+            setFeedback('Pungut minimal 2 item vektor di tepi barat untuk menguji basis jembatan.');
+            showTransientSaveMsg('Progres berhasil direset ke awal Sel 01.');
+          } catch (err) {
+            console.error(err);
+            showTransientSaveMsg('Gagal terhubung ke server saat reset.', true);
+          } finally {
+            resetConfirmBtn.disabled = false;
+          }
+        };
+
+        const ctx = gbaCanvas.getContext('2d');
         let lastPrisonStateStr = null;
+        let minimapTick = 0;
 
         function loop() {
           try {
@@ -1434,11 +1819,11 @@
 
             if (engine.consume_prison_escaped_notice()) {
               DialogueUI.open(
-                'Berhasil Keluar dari Blok Isolasi!',
-                'Transisi menuju Area 1 — Pinggiran Hutan',
+                'Berhasil Menembus Labirin Gua Penjara!',
+                'Transisi menuju Area 1 — Halaman Luar Penjara',
                 [
-                  'Sirine Blok Isolasi meraung di belakangmu! Anda berhasil menembus gerbang besi penjara ke halaman luar yang dingin dan berkabut.',
-                  'Namun dari balik pepohonan gelap terdengar geraman rendah dan langkah berat... kawanan Kawuk telah mencium jejakmu! Lari menuju tangga kanan atas menuju Area 2!',
+                  'Anda mendaki Tangga Spiral Batu dari dalam gua bawah tanah dan akhirnya menghirup udara dingin malam di luar tembok penjara!',
+                  'Sirine meraung di belakang dan geraman kawanan Kawuk menggema dari balik kabut... Terus berlari menuju tangga kanan atas ke Area 2!',
                 ],
               );
             }
@@ -1476,7 +1861,7 @@
             }
             wasSpotted = spotted;
 
-            if (mapId === 'prison_block') {
+            if (isPrisonZone(mapId)) {
               const prisonJson = engine.get_prison_state_json();
               const stateKey = `${prisonJson}|${spotted}`;
               if (stateKey !== lastPrisonStateStr) {
@@ -1485,7 +1870,12 @@
               }
             }
 
-            const isSurvivalArea = mapId === 'prison_block' || mapId === 'vector_valley' || mapId === 'vector_bridge';
+            minimapTick = (minimapTick + 1) % 6;
+            if (minimapTick === 0 && MinimapUI.isOpen()) {
+              MinimapUI.render(JSON.parse(engine.get_minimap_json()));
+            }
+
+            const isSurvivalArea = isPrisonZone(mapId) || mapId === 'vector_valley' || mapId === 'vector_bridge';
             hpStatEl.classList.toggle('visible', isSurvivalArea);
             if (isSurvivalArea) {
               hpStatEl.textContent = `❤️ HP ${survivalHp}/${survivalMaxHp}`;
@@ -1497,26 +1887,38 @@
 
             const audioEvents = engine.consume_audio_events();
             HorrorAudio.playEvents(audioEvents, inMud);
-            HorrorAudio.updateAtmosphere(mapId === 'prison_block' ? 'Berawan' : engine.get_weather(), nearestDist);
+            HorrorAudio.updateAtmosphere(isPrisonZone(mapId) ? 'Berawan' : engine.get_weather(), nearestDist);
 
-            const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), 240 * 160 * 4);
-            ctx.putImageData(new ImageData(px, 240, 160), 0, 0);
+            const fbW = engine.get_fb_width();
+            const fbH = engine.get_fb_height();
+            if (gbaCanvas.width !== fbW || gbaCanvas.height !== fbH) {
+              gbaCanvas.width = fbW;
+              gbaCanvas.height = fbH;
+            }
+            const px = new Uint8ClampedArray(wasm.memory.buffer, engine.get_buffer_ptr(), fbW * fbH * 4);
+            ctx.putImageData(new ImageData(px, fbW, fbH), 0, 0);
 
             const floorLabel = mapId === 'prison_block'
-              ? 'Area 0: Blok Isolasi Penjara'
-              : mapId === 'tower_courtyard'
-                ? 'Area 3: Pelataran Menara & Pesisir'
-                : mapId === 'vector_bridge'
-                  ? 'Area 2: Hutan & Rawa Jembatan'
-                  : 'Area 1: Kompleks Penjara Luar';
-            const posText = `(${engine.get_pos_x().toFixed(1)}, ${engine.get_pos_y().toFixed(1)})`;
+              ? 'Area 0A: Blok Sel & Dapur'
+              : mapId === 'prison_hall'
+                ? 'Area 0B: Aula Oktagonal & Kanal'
+                : mapId === 'prison_caves'
+                  ? 'Area 0C: Labirin Gua'
+                  : mapId === 'tower_courtyard'
+                    ? 'Area 3: Pelataran Menara & Pesisir'
+                    : mapId === 'vector_bridge'
+                      ? 'Area 2: Hutan & Rawa Jembatan'
+                      : 'Area 1: Penjara Luar';
+            const posText = `(${engine.get_pos_x().toFixed(0)}, ${engine.get_pos_y().toFixed(0)})`;
             const weatherLabel = engine.get_weather();
-            statusEl.textContent = `ID: ${userId} | ${floorLabel} | Posisi: ${posText} | Cuaca: ${weatherLabel}`;
+            statusEl.textContent = `ID:${userId} · ${floorLabel} · ${posText} · ${weatherLabel}`;
 
-            if (mapId === 'prison_block') {
+            if (isPrisonZone(mapId)) {
               if (spotted) {
                 hudEl.style.color = '#f7768e';
-                hudEl.textContent = '🚨 SOROTAN SENTER SIPIR! Cepat menghindar ke balik pilar atau ceruk bayangan gelap!';
+                hudEl.textContent = mapId === 'prison_caves'
+                  ? '⚠️ KAWUK PENGINTAI MENGEJAR DI DALAM GUA! Putari pulau batu & capai Tangga Spiral Timur!'
+                  : '🚨 SOROTAN SENTER SIPIR! Cepat menghindar ke balik pilar atau ceruk bayangan gelap!';
               } else if (nearby === 'darma') {
                 hudEl.style.color = '#e0af68';
                 hudEl.textContent = '🗣️ Tekan E untuk berbicara dengan Pak Darma di balik jeruji Sel 02.';
@@ -1526,27 +1928,39 @@
               } else if (nearby === 'saksi') {
                 hudEl.style.color = '#7dcfff';
                 hudEl.textContent = '🗣️ Tekan E untuk berbicara dengan Napi Saksi di Sel 03.';
+              } else if (nearby === 'hearth') {
+                hudEl.style.color = '#e0af68';
+                hudEl.textContent = '🔥 Tekan E untuk memeriksa Tungku Dapur Penjara.';
+              } else if (nearby === 'well_lore') {
+                hudEl.style.color = '#7dcfff';
+                hudEl.textContent = '🕳️ Tekan E untuk memeriksa Sumur Batu 4 Pilar.';
               } else if (nearby === 'wall_note' || nearby === 'claw_marks') {
                 hudEl.style.color = '#e0af68';
-                hudEl.textContent = '📝 Tekan E untuk memeriksa jejak & catatan di dinding blok penjara.';
+                hudEl.textContent = '🐾 Tekan E untuk memeriksa jejak & catatan misterius.';
               } else if (nearby === 'generator') {
                 hudEl.style.color = '#9ece6a';
-                hudEl.textContent = '⚡ Tekan E untuk mematikan/menyalakan Generator Lampu Koridor.';
+                hudEl.textContent = '⚡ Tekan E untuk mematikan/menyalakan Tuas Generator Timur Laut.';
               } else if (nearby === 'evidence') {
                 hudEl.style.color = '#9ece6a';
                 hudEl.textContent = '📂 Tekan E untuk mengambil Berkas Daftar Pemindahan & Bukti Kasus (True Ending)!';
               } else if (nearby === 'keycard') {
                 hudEl.style.color = '#7dcfff';
-                hudEl.textContent = '💳 Tekan E untuk mengambil Kartu Akses Sipir dari meja Pos Jaga!';
+                hudEl.textContent = '💳 Tekan E untuk mengambil Kartu Akses di Kantor Kepala Sipir!';
               } else if (nearby === 'gate_panel') {
                 hudEl.style.color = '#9ece6a';
-                hudEl.textContent = '🚪 Tekan E untuk mengaktifkan Panel Gerbang Blok Timur menuju Area 1!';
+                hudEl.textContent = '🚪 Tekan E untuk membuka Panel Gerbang Utama menuju Aula Oktagonal!';
               } else if (inShadow) {
                 hudEl.style.color = '#7dcfff';
-                hudEl.textContent = '🌑 Tersembunyi di ceruk bayangan gelap — diam sejenak hingga senter Sipir melintas.';
+                hudEl.textContent = '🌑 Tersembunyi di ceruk bayangan gelap — diam sejenak hingga ancaman melintas.';
+              } else if (mapId === 'prison_caves') {
+                hudEl.style.color = '#e0af68';
+                hudEl.textContent = 'Area 0C (Labirin Gua) | Waspadai 1 Kawuk Pengintai di gua tengah! Capai Tangga Spiral di timur · [M] Peta';
+              } else if (mapId === 'prison_hall') {
+                hudEl.style.color = '#a9b1d6';
+                hudEl.textContent = 'Area 0B (Aula Oktagonal & Kanal) | Lewati aula atau jembatan saluran air selatan menuju gua timur · [M] Peta';
               } else {
                 hudEl.style.color = '#a9b1d6';
-                hudEl.textContent = 'Area 0 (Blok Isolasi Penjara) | WASD/Panah | Tekan E untuk interaksi NPC/pintu/panel | Hindari senter Sipir.';
+                hudEl.textContent = 'Area 0A (Blok Sel & Dapur) | [WASD] Gerak · [E] Interaksi · [M] Minimap · [Tab] Panel';
               }
             } else if (mapId === 'tower_courtyard') {
               if (engine.is_in_battle()) {

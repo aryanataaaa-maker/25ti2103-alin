@@ -22,6 +22,7 @@ EXPECTED_SIZES = {
     "sipir_": (16, 16),
     "napi_senior_": (16, 16),
     "napi_saksi_": (16, 16),
+    "obor_": (16, 16),
 }
 
 

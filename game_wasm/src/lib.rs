@@ -1,6 +1,7 @@
 mod basis;
 mod linalg;
 mod markov;
+mod prison_maps;
 mod matrix_lab;
 mod slimes;
 mod sprites;
@@ -10,19 +11,27 @@ mod world;
 use basis::{coordinates_in_basis, determinant, spans_plane};
 use linalg::{trainer_can_see, Vec2};
 use markov::{advance, sample, stationary, Distribution, Transition};
-use sprites::{
-    KawukFrame, KAWUK_ATTACK, KAWUK_IDLE, KAWUK_WALK, NAPI_SAKSI_IDLE, NAPI_SENIOR_IDLE,
-    PENJAGA_IDLE, PERAHU_IDLE, SIPIR_IDLE, SIPIR_WALK, SLIME_ANGIN_IDLE, SLIME_EMBUN_IDLE,
-    TAHANAN_IDLE, TAHANAN_WALK,
+use prison_maps::{
+    BRAZIERS_PRISON_BLOCK, BRAZIERS_PRISON_CAVES, BRAZIERS_PRISON_HALL, CAVES_CLAW_MARKS_POS,
+    CAVES_STAIRS_POS, HALL_GENERATOR_POS, HALL_WELL_LORE_POS, LEVEL_CAVES_ID, LEVEL_HALL_ID,
+    LEVEL_PRISON_ID, MAP_PRISON_BLOCK, MAP_PRISON_CAVES, MAP_PRISON_HALL, PRISON_CELL_DOOR_POS,
+    PRISON_COLS, PRISON_DARMA_POS, PRISON_EVIDENCE_POS, PRISON_GATE_PANEL_POS, PRISON_HEARTH_POS,
+    PRISON_INTERACT_RANGE, PRISON_KEYCARD_POS, PRISON_ROWS, PRISON_SAKSI_POS, PRISON_WALL_NOTE_POS,
 };
 use serde::{Deserialize, Serialize};
 use slimes::{slime_by_id, weather_index, DEFAULT_WEATHER, SLIME_CATALOG, WEATHERS};
+use sprites::{
+    KawukFrame, KAWUK_ATTACK, KAWUK_IDLE, KAWUK_WALK, NAPI_SAKSI_IDLE, NAPI_SENIOR_IDLE,
+    OBOR_FIRE, PENJAGA_IDLE, PERAHU_IDLE, SIPIR_IDLE, SIPIR_WALK, SLIME_ANGIN_IDLE,
+    SLIME_EMBUN_IDLE, TAHANAN_IDLE, TAHANAN_WALK,
+};
+use std::collections::HashMap;
 use vector_items::VECTOR_ITEMS;
 use wasm_bindgen::prelude::*;
 use world::{level, DEFAULT_LEVEL_ID};
 
-const WIDTH: usize = 240;
-const HEIGHT: usize = 160;
+const DEFAULT_WIDTH: usize = 240;
+const DEFAULT_HEIGHT: usize = 160;
 
 const BTN_UP: u8 = 1 << 0;
 const BTN_DOWN: u8 = 1 << 1;
@@ -31,7 +40,6 @@ const BTN_RIGHT: u8 = 1 << 3;
 
 const WIND_FORCE: Vec2 = Vec2 { x: 0.3, y: 0.0 };
 
-const LEVEL_PRISON_ID: &str = "prison_block";
 const LEVEL_VALLEY_ID: &str = "vector_valley";
 const LEVEL_BRIDGE_ID: &str = "vector_bridge";
 const LEVEL_COURTYARD_ID: &str = "tower_courtyard";
@@ -58,50 +66,6 @@ const AUDIO_ALARM: u8 = 1 << 5;
 
 const SURVIVAL_MAX_HP: i32 = 100;
 const KAWUK_DAMAGE: i32 = 15;
-
-// Area 0 (prison_block / Prolog: Blok Isolasi Penjara Nusakambangan): 32 x 22 tile = 512 x 352 px
-// Tile penjara:
-// 11 = Lantai beton penjara, 12 = Dinding beton solid, 13 = Jeruji besi sel,
-// 14 = Pintu jeruji Sel 01 (terbuka dengan Kawat Kunci), 15 = Zona bayangan/sembunyi,
-// 16 = Gerbang besi blok timur (terbuka dengan Kartu Akses -> menuju Area 1),
-// 17 = Furnitur penjara (kasur besi, rak arsip, meja, mesin generator),
-// 18 = Lantai beton lembap/genangan bocor, 19 = Konsol/panel elektronik (Generator & Panel Gerbang).
-const MAP_PRISON: [[u8; 32]; 22] = [
-    [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
-    [12, 17, 11, 15, 11, 12, 15, 11, 11, 18, 11, 11, 11, 18, 11, 11, 11, 15, 11, 12, 17, 17, 11, 11, 11, 17, 17, 11, 11, 17, 17, 12],
-    [12, 11, 18, 11, 11, 13, 11, 11, 11, 11, 11, 12, 11, 11, 11, 12, 11, 11, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 17, 12],
-    [12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12],
-    [12, 12, 12, 12, 12, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12],
-    [12, 17, 11, 11, 11, 13, 11, 11, 11, 18, 11, 12, 11, 15, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 17, 17, 11, 11, 12],
-    [12, 11, 11, 11, 11, 13, 11, 11, 11, 11, 11, 12, 11, 11, 11, 12, 11, 11, 11, 12, 15, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12],
-    [12, 11, 11, 11, 11, 14, 11, 11, 11, 11, 11, 11, 11, 18, 11, 11, 11, 11, 11, 12, 12, 12, 11, 11, 12, 12, 11, 11, 11, 11, 17, 12],
-    [12, 11, 11, 11, 11, 13, 11, 11, 11, 11, 11, 12, 11, 15, 11, 12, 11, 11, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12],
-    [12, 12, 13, 13, 12, 12, 15, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 15, 11, 11, 12],
-    [12, 11, 11, 11, 11, 13, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12],
-    [12, 11, 11, 11, 11, 13, 11, 11, 11, 18, 11, 11, 11, 18, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12],
-    [12, 17, 11, 11, 11, 13, 11, 11, 11, 11, 11, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 11, 11, 11, 11, 11, 11, 11, 11, 19, 11, 12],
-    [12, 12, 12, 12, 12, 12, 11, 11, 12, 12, 12, 12, 15, 11, 11, 11, 11, 11, 15, 12, 11, 11, 11, 12, 12, 11, 11, 11, 11, 11, 12, 12],
-    [12, 11, 11, 11, 11, 13, 11, 11, 12, 17, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 11, 11, 11, 12, 12, 11, 11, 11, 11, 11, 16, 12],
-    [12, 11, 11, 11, 11, 13, 11, 11, 11, 11, 11, 11, 18, 11, 11, 18, 11, 11, 11, 11, 11, 11, 11, 11, 15, 11, 11, 11, 11, 11, 16, 12],
-    [12, 17, 11, 11, 11, 13, 11, 11, 11, 11, 11, 17, 11, 11, 11, 11, 17, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 12],
-    [12, 12, 12, 12, 12, 12, 15, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 11, 12],
-    [12, 17, 18, 11, 15, 11, 11, 11, 12, 17, 11, 11, 11, 19, 11, 11, 11, 17, 11, 12, 11, 11, 11, 11, 11, 11, 11, 11, 11, 15, 11, 12],
-    [12, 17, 11, 11, 11, 11, 11, 11, 12, 17, 18, 11, 11, 11, 11, 11, 18, 17, 11, 12, 11, 11, 15, 11, 11, 11, 11, 11, 11, 11, 11, 12],
-    [12, 11, 11, 15, 11, 11, 11, 11, 12, 12, 11, 11, 11, 11, 11, 11, 11, 12, 12, 12, 11, 11, 11, 11, 11, 18, 11, 11, 11, 11, 11, 12],
-    [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
-];
-
-// Posisi NPC & objek interaktif di Area 0 (Blok Isolasi Penjara)
-const PRISON_WALL_NOTE_POS: (f32, f32) = (48.0, 64.0);
-const PRISON_DARMA_POS: (f32, f32) = (32.0, 160.0);
-const PRISON_CELL_DOOR_POS: (f32, f32) = (80.0, 112.0);
-const PRISON_SAKSI_POS: (f32, f32) = (64.0, 240.0);
-const PRISON_CLAW_MARKS_POS: (f32, f32) = (208.0, 0.0);
-const PRISON_GENERATOR_POS: (f32, f32) = (208.0, 288.0);
-const PRISON_EVIDENCE_POS: (f32, f32) = (448.0, 32.0);
-const PRISON_KEYCARD_POS: (f32, f32) = (448.0, 96.0);
-const PRISON_GATE_PANEL_POS: (f32, f32) = (464.0, 192.0);
-const PRISON_INTERACT_RANGE: f32 = 36.0;
 
 // Tile legend:
 // 0 = Rumput, 1 = Dinding/Tebing, 2 = Lantai Es/Lumut Licin, 3 = Wind Zone,
@@ -351,6 +315,7 @@ struct DialogueResult {
 
 #[derive(Serialize)]
 struct PrisonStateSnapshot {
+    zone: String,
     has_lockpick: bool,
     cell_unlocked: bool,
     has_keycard: bool,
@@ -359,6 +324,25 @@ struct PrisonStateSnapshot {
     gate_unlocked: bool,
     in_shadow: bool,
     guard_alert_ratio: f32,
+}
+
+#[derive(Serialize)]
+struct MinimapMarker {
+    tx: usize,
+    ty: usize,
+    kind: &'static str,
+}
+
+#[derive(Serialize)]
+struct MinimapSnapshot {
+    map_id: String,
+    cols: usize,
+    rows: usize,
+    player_tx: usize,
+    player_ty: usize,
+    tiles: Vec<u8>,
+    explored: Vec<u8>,
+    markers: Vec<MinimapMarker>,
 }
 
 #[derive(Clone, Debug)]
@@ -389,41 +373,53 @@ impl GuardNpc {
 }
 
 fn spawn_guards_for_level(map_id: &str) -> Vec<GuardNpc> {
-    if map_id != LEVEL_PRISON_ID {
-        return Vec::new();
+    match map_id {
+        LEVEL_PRISON_ID => vec![
+            // Sipir 1: Patroli Koridor Blok Sel Barat-Tengah
+            GuardNpc::new(
+                &[
+                    (112.0, 80.0),
+                    (352.0, 80.0),
+                    (352.0, 160.0),
+                    (112.0, 160.0),
+                ],
+                (1.0, 0.0),
+            ),
+            // Sipir 2: Patroli Koridor Dapur / Kantor Kepala Sipir
+            GuardNpc::new(
+                &[
+                    (112.0, 240.0),
+                    (352.0, 240.0),
+                    (352.0, 288.0),
+                    (112.0, 288.0),
+                ],
+                (1.0, 0.0),
+            ),
+        ],
+        LEVEL_HALL_ID => vec![
+            // Sipir Elit 1: Patroli Aula Tengah Oktagonal
+            GuardNpc::new(
+                &[
+                    (144.0, 80.0),
+                    (208.0, 80.0),
+                    (208.0, 192.0),
+                    (144.0, 192.0),
+                ],
+                (1.0, 0.0),
+            ),
+            // Sipir Elit 2: Penjaga Aula Sumur 4 Pilar Timur Laut
+            GuardNpc::new(
+                &[
+                    (336.0, 64.0),
+                    (432.0, 64.0),
+                    (432.0, 144.0),
+                    (336.0, 144.0),
+                ],
+                (0.0, 1.0),
+            ),
+        ],
+        _ => Vec::new(),
     }
-    vec![
-        // Sipir 1: Patroli Aula Tengah Blok Isolasi
-        GuardNpc::new(
-            &[
-                (112.0, 64.0),
-                (288.0, 64.0),
-                (288.0, 160.0),
-                (112.0, 160.0),
-            ],
-            (1.0, 0.0),
-        ),
-        // Sipir 2: Penjaga Pos & Ruang Arsip Timur Laut
-        GuardNpc::new(
-            &[
-                (352.0, 48.0),
-                (416.0, 48.0),
-                (416.0, 128.0),
-                (352.0, 128.0),
-            ],
-            (1.0, 0.0),
-        ),
-        // Sipir 3: Penjaga Gerbang Keamanan Timur
-        GuardNpc::new(
-            &[
-                (336.0, 176.0),
-                (432.0, 176.0),
-                (432.0, 288.0),
-                (336.0, 288.0),
-            ],
-            (0.0, 1.0),
-        ),
-    ]
 }
 
 #[derive(Clone, Debug)]
@@ -457,6 +453,10 @@ impl KawukEnemy {
 
 fn spawn_kawuks_for_level(map_id: &str) -> Vec<KawukEnemy> {
     match map_id {
+        LEVEL_CAVES_ID => vec![
+            // 1 Ekor Kawuk Pengintai di ruang tengah Labirin Gua Bawah Tanah (pertemuan perdana!)
+            KawukEnemy::new((288.0, 128.0), (288.0, 224.0), (0.0, 1.0), false),
+        ],
         LEVEL_VALLEY_ID => vec![
             // Kawuk utama di posisi awal Sprint 1 (176, 96) menghadap kiri
             KawukEnemy::new((176.0, 96.0), (140.0, 96.0), (-1.0, 0.0), true),
@@ -484,6 +484,8 @@ struct ActionErrorResult {
 
 #[wasm_bindgen]
 pub struct GameEngine {
+    fb_width: usize,
+    fb_height: usize,
     buffer: Vec<u8>,
     map_id: String,
     player_pos: Vec2,
@@ -525,6 +527,7 @@ pub struct GameEngine {
     in_shadow: bool,
     dialogue_paused: bool,
     prison_escaped_notice: bool,
+    explored_maps: HashMap<String, Vec<u8>>,
 }
 
 #[wasm_bindgen]
@@ -557,7 +560,9 @@ impl GameEngine {
         let active_slime_id = starter_slimes.first().copied().unwrap_or("slime_tunas");
 
         let mut engine = Self {
-            buffer: vec![0; WIDTH * HEIGHT * 4],
+            fb_width: DEFAULT_WIDTH,
+            fb_height: DEFAULT_HEIGHT,
+            buffer: vec![0; DEFAULT_WIDTH * DEFAULT_HEIGHT * 4],
             map_id: lvl.id.to_string(),
             player_pos: Vec2::new(x, y),
             player_vel: Vec2::new(0.0, 0.0),
@@ -595,7 +600,9 @@ impl GameEngine {
             in_shadow: false,
             dialogue_paused: false,
             prison_escaped_notice: false,
+            explored_maps: HashMap::new(),
         };
+        engine.mark_explored();
         engine.render();
         engine
     }
@@ -629,6 +636,59 @@ impl GameEngine {
 
     pub fn get_buffer_ptr(&self) -> *const u8 {
         self.buffer.as_ptr()
+    }
+
+    pub fn get_fb_width(&self) -> usize {
+        self.fb_width
+    }
+
+    pub fn get_fb_height(&self) -> usize {
+        self.fb_height
+    }
+
+    /// Mengubah ukuran framebuffer piksel agar game tampil penuh selayar tanpa piksel melar.
+    pub fn resize_viewport(&mut self, width: usize, height: usize) {
+        let w = width.clamp(240, 560);
+        let h = height.clamp(160, 360);
+        if w != self.fb_width || h != self.fb_height {
+            self.fb_width = w;
+            self.fb_height = h;
+            self.buffer.resize(w * h * 4, 0);
+        }
+        self.render();
+    }
+
+    pub fn is_prison_zone(&self) -> bool {
+        matches!(
+            self.map_id.as_str(),
+            LEVEL_PRISON_ID | LEVEL_HALL_ID | LEVEL_CAVES_ID
+        )
+    }
+
+    /// Mereset seluruh state sesi WASM kembali ke awal (Sel 01 Blok Isolasi Penjara).
+    pub fn reset_all(&mut self) {
+        let starter_slimes: Vec<&'static str> = SLIME_CATALOG
+            .iter()
+            .filter(|s| s.is_starter)
+            .map(|s| s.id)
+            .collect();
+        self.owned_slimes = starter_slimes;
+        self.active_slime_id = self.owned_slimes.first().copied().unwrap_or("slime_tunas");
+        self.current_weather = DEFAULT_WEATHER.to_string();
+        self.bridge_open = false;
+        self.collected_vectors = [false; 4];
+        self.last_attempt = None;
+        self.active_battle = None;
+        self.has_lockpick = false;
+        self.cell_unlocked = false;
+        self.has_keycard = false;
+        self.has_evidence = false;
+        self.generator_off = false;
+        self.gate_unlocked = false;
+        self.dialogue_paused = false;
+        self.prison_escaped_notice = false;
+        self.explored_maps.clear();
+        self.set_level(DEFAULT_LEVEL_ID);
     }
 
     pub fn is_spotted(&self) -> bool {
@@ -778,6 +838,7 @@ impl GameEngine {
             .max()
             .unwrap_or(0);
         let snap = PrisonStateSnapshot {
+            zone: self.map_id.clone(),
             has_lockpick: self.has_lockpick,
             cell_unlocked: self.cell_unlocked,
             has_keycard: self.has_keycard,
@@ -786,6 +847,85 @@ impl GameEngine {
             gate_unlocked: self.gate_unlocked,
             in_shadow: self.in_shadow,
             guard_alert_ratio: (f32::from(max_detect) / 14.0).clamp(0.0, 1.0),
+        };
+        serde_json::to_string(&snap).unwrap_or_else(|_| "{}".to_string())
+    }
+
+    /// Mengembalikan data minimap dengan fog-of-war (tile yang sudah dieksplorasi) dalam JSON.
+    pub fn get_minimap_json(&self) -> String {
+        let (cols, rows) = self.map_dims();
+        let mut tiles = Vec::with_capacity(cols * rows);
+        for ty in 0..rows {
+            for tx in 0..cols {
+                let t = match self.map_id.as_str() {
+                    LEVEL_PRISON_ID => MAP_PRISON_BLOCK[ty][tx],
+                    LEVEL_HALL_ID => MAP_PRISON_HALL[ty][tx],
+                    LEVEL_CAVES_ID => MAP_PRISON_CAVES[ty][tx],
+                    LEVEL_BRIDGE_ID => MAP_BRIDGE[ty][tx],
+                    LEVEL_COURTYARD_ID => MAP_COURTYARD[ty][tx],
+                    _ => MAP_VALLEY[ty][tx],
+                };
+                tiles.push(t);
+            }
+        }
+        let explored = self
+            .explored_maps
+            .get(&self.map_id)
+            .cloned()
+            .unwrap_or_else(|| vec![0; cols * rows]);
+        let player_tx = ((self.player_pos.x + 8.0).floor() as i32)
+            .div_euclid(16)
+            .clamp(0, (cols - 1) as i32) as usize;
+        let player_ty = ((self.player_pos.y + 8.0).floor() as i32)
+            .div_euclid(16)
+            .clamp(0, (rows - 1) as i32) as usize;
+
+        let mut markers = Vec::new();
+        match self.map_id.as_str() {
+            LEVEL_PRISON_ID => {
+                markers.push(MinimapMarker { tx: 2, ty: 10, kind: "npc" });
+                if !self.has_keycard {
+                    markers.push(MinimapMarker { tx: 9, ty: 19, kind: "item" });
+                }
+                if !self.has_evidence {
+                    markers.push(MinimapMarker { tx: 3, ty: 19, kind: "evidence" });
+                }
+                markers.push(MinimapMarker { tx: 28, ty: 8, kind: "exit" });
+                markers.push(MinimapMarker { tx: 28, ty: 17, kind: "exit" });
+            }
+            LEVEL_HALL_ID => {
+                markers.push(MinimapMarker { tx: 24, ty: 6, kind: "lore" });
+                markers.push(MinimapMarker { tx: 27, ty: 2, kind: "item" });
+                markers.push(MinimapMarker { tx: 28, ty: 9, kind: "exit" });
+                markers.push(MinimapMarker { tx: 28, ty: 17, kind: "exit" });
+            }
+            LEVEL_CAVES_ID => {
+                markers.push(MinimapMarker { tx: 12, ty: 4, kind: "lore" });
+                markers.push(MinimapMarker {
+                    tx: (CAVES_STAIRS_POS.0 as usize / 16).min(cols - 1),
+                    ty: (CAVES_STAIRS_POS.1 as usize / 16).min(rows - 1),
+                    kind: "exit",
+                });
+                for k in &self.kawuks {
+                    markers.push(MinimapMarker {
+                        tx: ((k.pos.x + 8.0) as usize / 16).min(cols - 1),
+                        ty: ((k.pos.y + 8.0) as usize / 16).min(rows - 1),
+                        kind: "enemy",
+                    });
+                }
+            }
+            _ => {}
+        }
+
+        let snap = MinimapSnapshot {
+            map_id: self.map_id.clone(),
+            cols,
+            rows,
+            player_tx,
+            player_ty,
+            tiles,
+            explored,
+            markers,
         };
         serde_json::to_string(&snap).unwrap_or_else(|_| "{}".to_string())
     }
@@ -816,28 +956,38 @@ impl GameEngine {
         serde_json::to_string(&res).unwrap_or_else(|_| "{}".to_string())
     }
 
-    /// Mengembalikan objek interaktif terdekat di Area 0 (Prolog Penjara) atau Area 3 (Pelataran Menara).
+    /// Mengembalikan objek interaktif terdekat di Area 0 (Prolog Penjara 0A/0B/0C) atau Area 3 (Pelataran Menara).
     pub fn get_nearby_interactable(&self) -> String {
         let player_center = self.player_pos.add(Vec2::new(8.0, 8.0));
         let mut best: Option<(f32, String)> = None;
 
-        if self.map_id == LEVEL_PRISON_ID {
-            let mut candidates: Vec<(&str, f32, f32, f32)> = vec![
-                ("wall_note", PRISON_WALL_NOTE_POS.0, PRISON_WALL_NOTE_POS.1, 28.0),
-                ("darma", PRISON_DARMA_POS.0, PRISON_DARMA_POS.1, PRISON_INTERACT_RANGE),
-                ("saksi", PRISON_SAKSI_POS.0, PRISON_SAKSI_POS.1, PRISON_INTERACT_RANGE),
-                ("claw_marks", PRISON_CLAW_MARKS_POS.0, PRISON_CLAW_MARKS_POS.1, 30.0),
-                ("generator", PRISON_GENERATOR_POS.0, PRISON_GENERATOR_POS.1, 28.0),
-                ("gate_panel", PRISON_GATE_PANEL_POS.0, PRISON_GATE_PANEL_POS.1, 28.0),
-            ];
-            if !self.cell_unlocked {
-                candidates.push(("cell_door", PRISON_CELL_DOOR_POS.0, PRISON_CELL_DOOR_POS.1, 28.0));
-            }
-            if !self.has_evidence {
-                candidates.push(("evidence", PRISON_EVIDENCE_POS.0, PRISON_EVIDENCE_POS.1, 26.0));
-            }
-            if !self.has_keycard {
-                candidates.push(("keycard", PRISON_KEYCARD_POS.0, PRISON_KEYCARD_POS.1, 26.0));
+        if self.is_prison_zone() {
+            let mut candidates: Vec<(&str, f32, f32, f32)> = Vec::new();
+            match self.map_id.as_str() {
+                LEVEL_PRISON_ID => {
+                    candidates.push(("wall_note", PRISON_WALL_NOTE_POS.0, PRISON_WALL_NOTE_POS.1, 28.0));
+                    candidates.push(("darma", PRISON_DARMA_POS.0, PRISON_DARMA_POS.1, PRISON_INTERACT_RANGE));
+                    candidates.push(("saksi", PRISON_SAKSI_POS.0, PRISON_SAKSI_POS.1, PRISON_INTERACT_RANGE));
+                    candidates.push(("hearth", PRISON_HEARTH_POS.0, PRISON_HEARTH_POS.1, 28.0));
+                    candidates.push(("gate_panel", PRISON_GATE_PANEL_POS.0, PRISON_GATE_PANEL_POS.1, 28.0));
+                    if !self.cell_unlocked {
+                        candidates.push(("cell_door", PRISON_CELL_DOOR_POS.0, PRISON_CELL_DOOR_POS.1, 28.0));
+                    }
+                    if !self.has_evidence {
+                        candidates.push(("evidence", PRISON_EVIDENCE_POS.0, PRISON_EVIDENCE_POS.1, 26.0));
+                    }
+                    if !self.has_keycard {
+                        candidates.push(("keycard", PRISON_KEYCARD_POS.0, PRISON_KEYCARD_POS.1, 26.0));
+                    }
+                }
+                LEVEL_HALL_ID => {
+                    candidates.push(("well_lore", HALL_WELL_LORE_POS.0, HALL_WELL_LORE_POS.1, 32.0));
+                    candidates.push(("generator", HALL_GENERATOR_POS.0, HALL_GENERATOR_POS.1, 28.0));
+                }
+                LEVEL_CAVES_ID => {
+                    candidates.push(("claw_marks", CAVES_CLAW_MARKS_POS.0, CAVES_CLAW_MARKS_POS.1, 30.0));
+                }
+                _ => {}
             }
             for (tag, ox, oy, range) in candidates {
                 let center = Vec2::new(ox + 8.0, oy + 8.0);
@@ -894,12 +1044,12 @@ impl GameEngine {
         best.map(|(_, tag)| tag).unwrap_or_default()
     }
 
-    /// Menjalankan interaksi tombol `E` dengan objek terdekat (Area 0 Prolog Penjara atau Area 3 Pelataran Menara).
+    /// Menjalankan interaksi tombol `E` dengan objek terdekat (Area 0 Prolog Penjara 0A/0B/0C atau Area 3 Pelataran Menara).
     pub fn interact(&mut self, battle_id: &str) -> String {
         let nearby = self.get_nearby_interactable();
         if nearby.is_empty() {
-            let msg = if self.map_id == LEVEL_PRISON_ID {
-                "Dekati Pak Darma (jeruji bawah Sel 01), pintu sel, NPC, atau konsol lalu tekan E."
+            let msg = if self.is_prison_zone() {
+                "Dekati NPC, pintu sel, sumur, panel, atau jejak misterius lalu tekan E."
             } else {
                 "Dekati Papan JTK POLBAN, Trainer Menara, Slime liar, atau Perahu lalu tekan E."
             };
@@ -911,7 +1061,7 @@ impl GameEngine {
             .unwrap();
         }
 
-        if self.map_id == LEVEL_PRISON_ID {
+        if self.is_prison_zone() {
             return self.interact_prison(&nearby);
         }
 
@@ -1283,23 +1433,7 @@ impl GameEngine {
 
     pub fn set_level(&mut self, map_id: &str) {
         if let Some(lvl) = level(map_id) {
-            self.map_id = lvl.id.to_string();
-            self.player_pos = Vec2::new(lvl.spawn_x, lvl.spawn_y);
-            self.player_vel = Vec2::new(0.0, 0.0);
-            self.spotted = false;
-            self.active_battle = None;
-            self.portal_cooldown = 20;
-            self.kawuks = spawn_kawuks_for_level(lvl.id);
-            self.guards = spawn_guards_for_level(lvl.id);
-            self.survival_hp = SURVIVAL_MAX_HP;
-            self.game_over = false;
-            self.escaped = false;
-            self.hit_flash = 0;
-            self.in_mud = false;
-            self.in_shadow = false;
-            self.dialogue_paused = false;
-            self.nearest_kawuk_dist = 999.0;
-            self.render();
+            self.enter_level_at(lvl.id, lvl.spawn_x, lvl.spawn_y);
         }
     }
 
@@ -1355,7 +1489,7 @@ impl GameEngine {
 
         let tile = self.tile_at(self.player_pos.x + 8.0, self.player_pos.y + 8.0);
         self.in_mud = tile == 10;
-        self.in_shadow = self.map_id == LEVEL_PRISON_ID && tile == 15;
+        self.in_shadow = self.is_prison_zone() && tile == 15;
         if tile == 2 {
             if input.norm() > 0.0 {
                 let target = input.normalize().scale(1.6);
@@ -1380,6 +1514,7 @@ impl GameEngine {
             next.y = self.player_pos.y;
         }
         self.player_pos = next;
+        self.mark_explored();
 
         if self.player_vel.norm() > 0.35 && self.frame_tick % 16 == 0 {
             self.audio_events |= AUDIO_STEP;
@@ -1390,24 +1525,67 @@ impl GameEngine {
         }
 
         let center_tile = self.tile_at(self.player_pos.x + 8.0, self.player_pos.y + 8.0);
-        if self.map_id == LEVEL_PRISON_ID && center_tile == 16 && self.gate_unlocked && self.portal_cooldown == 0 {
-            self.prison_escaped_notice = true;
-            self.audio_events |= AUDIO_ALARM;
-            self.set_level(LEVEL_VALLEY_ID);
-            return;
-        }
-        if center_tile == 4 && self.portal_cooldown == 0 {
-            let target_level = match self.map_id.as_str() {
-                LEVEL_VALLEY_ID => LEVEL_BRIDGE_ID,
-                LEVEL_BRIDGE_ID => LEVEL_COURTYARD_ID,
-                _ => LEVEL_VALLEY_ID,
-            };
-            self.set_level(target_level);
-            return;
+        let center_tx = ((self.player_pos.x + 8.0).floor() as i32).div_euclid(16);
+        let center_ty = ((self.player_pos.y + 8.0).floor() as i32).div_euclid(16);
+
+        if self.portal_cooldown == 0 {
+            if self.map_id == LEVEL_PRISON_ID && center_tile == 16 && self.gate_unlocked {
+                // Gerbang Utama Blok Sel -> Sisi barat Aula Tengah Oktagonal (`prison_hall`)
+                self.enter_level_at(LEVEL_HALL_ID, 32.0, 144.0);
+                return;
+            }
+            if self.map_id == LEVEL_PRISON_ID && center_tile == 27 {
+                // Jalur Servis/Dapur Selatan -> Sisi barat Saluran Air Selatan (`prison_hall`)
+                self.enter_level_at(LEVEL_HALL_ID, 32.0, 272.0);
+                return;
+            }
+            if self.map_id == LEVEL_HALL_ID && center_tile == 27 {
+                if center_tx <= 2 {
+                    if center_ty < 14 {
+                        self.enter_level_at(LEVEL_PRISON_ID, 432.0, 144.0);
+                    } else {
+                        self.enter_level_at(LEVEL_PRISON_ID, 432.0, 272.0);
+                    }
+                    return;
+                } else if center_tx >= 27 {
+                    if center_ty < 14 {
+                        self.enter_level_at(LEVEL_CAVES_ID, 32.0, 144.0);
+                    } else {
+                        self.enter_level_at(LEVEL_CAVES_ID, 32.0, 272.0);
+                    }
+                    return;
+                }
+            }
+            if self.map_id == LEVEL_CAVES_ID && center_tile == 27 && center_tx <= 2 {
+                if center_ty < 14 {
+                    self.enter_level_at(LEVEL_HALL_ID, 432.0, 144.0);
+                } else {
+                    self.enter_level_at(LEVEL_HALL_ID, 432.0, 272.0);
+                }
+                return;
+            }
+            if self.map_id == LEVEL_CAVES_ID && center_tile == 28 {
+                // Tangga Spiral Batu Keluar Gua -> Area 1 (`vector_valley`)
+                self.prison_escaped_notice = true;
+                self.audio_events |= AUDIO_ALARM;
+                self.set_level(LEVEL_VALLEY_ID);
+                return;
+            }
+            if center_tile == 4 {
+                let target_level = match self.map_id.as_str() {
+                    LEVEL_VALLEY_ID => LEVEL_BRIDGE_ID,
+                    LEVEL_BRIDGE_ID => LEVEL_COURTYARD_ID,
+                    _ => LEVEL_VALLEY_ID,
+                };
+                self.set_level(target_level);
+                return;
+            }
         }
 
-        if self.map_id == LEVEL_PRISON_ID {
+        if self.map_id == LEVEL_PRISON_ID || self.map_id == LEVEL_HALL_ID {
             self.update_prison_guards();
+        } else if self.map_id == LEVEL_CAVES_ID {
+            self.update_kawuk_pack();
         } else if self.map_id == LEVEL_BRIDGE_ID {
             self.pickup_nearby_vectors();
             self.update_kawuk_pack();
@@ -1421,6 +1599,61 @@ impl GameEngine {
         self.render();
     }
 
+    fn enter_level_at(&mut self, map_id: &str, spawn_x: f32, spawn_y: f32) {
+        if let Some(lvl) = level(map_id) {
+            self.map_id = lvl.id.to_string();
+            let (x, y) = if lvl.contains(spawn_x, spawn_y) {
+                (spawn_x, spawn_y)
+            } else {
+                (lvl.spawn_x, lvl.spawn_y)
+            };
+            self.player_pos = Vec2::new(x, y);
+            self.player_vel = Vec2::new(0.0, 0.0);
+            self.spotted = false;
+            self.active_battle = None;
+            self.portal_cooldown = 24;
+            self.kawuks = spawn_kawuks_for_level(lvl.id);
+            self.guards = spawn_guards_for_level(lvl.id);
+            if !self.is_prison_zone() {
+                self.survival_hp = SURVIVAL_MAX_HP;
+            }
+            self.game_over = false;
+            self.escaped = false;
+            self.hit_flash = 0;
+            self.in_mud = false;
+            self.in_shadow = false;
+            self.dialogue_paused = false;
+            self.nearest_kawuk_dist = 999.0;
+            self.mark_explored();
+            self.render();
+        }
+    }
+
+    fn mark_explored(&mut self) {
+        let (cols, rows) = self.map_dims();
+        let entry = self
+            .explored_maps
+            .entry(self.map_id.clone())
+            .or_insert_with(|| vec![0; cols * rows]);
+        if entry.len() != cols * rows {
+            *entry = vec![0; cols * rows];
+        }
+        let ptx = ((self.player_pos.x + 8.0).floor() as i32).div_euclid(16);
+        let pty = ((self.player_pos.y + 8.0).floor() as i32).div_euclid(16);
+        let radius = 4i32;
+        for dy in -radius..=radius {
+            for dx in -radius..=radius {
+                if dx * dx + dy * dy <= radius * radius + 2 {
+                    let tx = ptx + dx;
+                    let ty = pty + dy;
+                    if tx >= 0 && tx < cols as i32 && ty >= 0 && ty < rows as i32 {
+                        entry[ty as usize * cols + tx as usize] = 1;
+                    }
+                }
+            }
+        }
+    }
+
     fn interact_prison(&mut self, target: &str) -> String {
         let res = match target {
             "wall_note" => DialogueResult {
@@ -1429,8 +1662,8 @@ impl GameEngine {
                 speaker: "Coretan Dinding Sel 01",
                 role: "Catatan Tahanan Sebelumnya",
                 pages: vec![
-                    "\"Sudah 7 nama hilang dari Blok Isolasi Tua bulan ini. Bukan dipindah ke lapas lain...\"",
-                    "\"Setiap malam berkabut, sipir korup melempar tahanan yang masuk Daftar Pemindahan ke luar pagar utara. Sesuatu yang besar menunggu di balik hutan.\"",
+                    "\"Sudah 7 nama hilang dari Blok Sel Tua bulan ini. Mereka diseret melewati Aula Oktagonal ke arah sumur dan gua timur...\"",
+                    "\"Katanya di dalam Labirin Gua Bawah Tanah ada jalur tangga spiral menuju luar pulau, tapi sesuatu yang buas berkeliaran di dalam gelap.\"",
                 ],
                 item_gained: None,
             },
@@ -1444,9 +1677,9 @@ impl GameEngine {
                         speaker: "Pak Darma",
                         role: "Tahanan Senior — Sel 02",
                         pages: vec![
-                            "\"Psst... bangun, Nak! Barusan petir menyambar gardu luar. Listrik blok ini melemah, tapi jangan diam saja di sini.\"",
-                            "\"Aku dengar sipir menyebut namamu paling atas di Daftar Pemindahan Tengah Malam. Mereka mau membuangmu ke luar pagar tempat makhluk 'Kawuk' berburu!\"",
-                            "\"Kau tidak bersalah—ambil Kawat Kunci ini lewat jeruji. Buka pintu Sel 01, menyelinap ke Pos Jaga di timur laut untuk ambil Kartu Akses, lalu buka Gerbang Blok Timur!\"",
+                            "\"Psst... bangun, Nak! Barusan petir menyambar gardu luar. Lampu blok melemah, tapi jangan berdiam diri di sel!\"",
+                            "\"Namamu masuk urutan teratas Daftar Pemindahan Tengah Malam di Kantor Kepala Sipir. Mereka hendak membuangmu ke gua bawah tanah sarang 'Kawuk'!\"",
+                            "\"Ambil Kawat Kunci ini lewat jeruji. Buka Sel 01, lalu pilih jalanmu: ambil Kartu Akses & Berkas Bukti di Kantor Kepala Sipir (barat bawah) untuk membuka Gerbang Utama, atau menyelinap lewat Lorong Servis selatan di balik dapur!\"",
                         ],
                         item_gained: Some("Kawat Pembuka Kunci"),
                     }
@@ -1457,8 +1690,8 @@ impl GameEngine {
                         speaker: "Pak Darma",
                         role: "Tahanan Senior — Sel 02",
                         pages: vec![
-                            "\"Gunakan Kawat Kunci di pintu jeruji kanan Sel 01. Hati-hati sorotan senter Sipir Patroli—ceruk bayangan gelap di pinggir koridor bisa menyembunyikanmu.\"",
-                            "\"Jika sempat, periksa Ruang Arsip di timur laut. Berkas kasusmu yang direkayasa disimpan di sana.\"",
+                            "\"Buka pintu kanan Sel 01 pakai Kawat Kunci. Tekan M kapan saja untuk membuka denah penjara (minimap).\"",
+                            "\"Kantor Kepala Sipir ada di pojok barat bawah dekat dapur—di sana tersimpan Kartu Akses dan Berkas Bukti kasusmu.\"",
                         ],
                         item_gained: None,
                     }
@@ -1475,8 +1708,8 @@ impl GameEngine {
                         speaker: "Pintu Jeruji Sel 01",
                         role: "Kunci Terbuka",
                         pages: vec![
-                            "*KLIK!* Gembok berkarat Sel 01 berhasil dicongkel dengan Kawat Kunci. Jalur ke Koridor Utama kini terbuka.",
-                            "Waspadai sorotan senter Sipir Patroli di aula tengah! Manfaatkan pilar beton dan ceruk bayangan gelap.",
+                            "*KLIK!* Gembok berkarat Sel 01 berhasil dicongkel. Koridor Blok Sel yang gelap kini terbuka di hadapanmu.",
+                            "Waspadai sorotan senter Sipir Patroli! Sembunyi di ceruk bayangan gelap atau menyusuri dapur & barak di selatan.",
                         ],
                         item_gained: None,
                     }
@@ -1487,7 +1720,7 @@ impl GameEngine {
                         speaker: "Pintu Jeruji Sel 01",
                         role: "Terkunci Rapat",
                         pages: vec![
-                            "Gembok besi ini terkunci rapat dari luar. Coba dekati jeruji bawah selmu dan bicara dengan Pak Darma di Sel 02 (tekan E).",
+                            "Gembok besi ini terkunci rapat dari luar. Dekati jeruji bawah Sel 01 dan bicara dengan Pak Darma di Sel 02 (tekan E).",
                         ],
                         item_gained: None,
                     }
@@ -1499,19 +1732,41 @@ impl GameEngine {
                 speaker: "Napi Saksi",
                 role: "Tahanan — Sel 03",
                 pages: vec![
-                    "\"Kau benar-benar mau kabur malam ini?! Dengar... di dinding utara aula ada bekas cakaran raksasa. Itu ulah Kawuk dari hutan luar!\"",
-                    "\"Kalau mau lewat aula dengan lebih aman, masuklah ke Lorong Servis di selatan dan matikan Sakelar Generator. Lampu blok akan meredup dan jarak senter sipir memendek drastis.\"",
+                    "\"Dengar baik-baik! Di selatan setelah dapur ada jalur servis sempit menuju Saluran Air Bawah Tanah—bisa dipakai melewati Aula Oktagonal tanpa kartu akses!\"",
+                    "\"Tapi di Aula Sumur timur laut ada Tuas Generator untuk meredupkan lampu senter sipir. Hati-hati kalau sudah masuk Labirin Gua Timur... aku sering mendengar geraman Kawuk dari sana!\"",
+                ],
+                item_gained: None,
+            },
+            "hearth" => DialogueResult {
+                ok: true,
+                kind: "dialogue",
+                speaker: "Tungku Dapur Penjara",
+                role: "Kantin Blok Barat",
+                pages: vec![
+                    "Bara api di tungku batu masih menyala redup, memancarkan cahaya jingga hangat ke meja makan kayu yang kosong.",
+                    "Di sebelah barat daya dapur terdapat pintu menuju Kantor Kepala Sipir, sedangkan lorong timur mengarah ke Jalur Servis Saluran Air.",
+                ],
+                item_gained: None,
+            },
+            "well_lore" => DialogueResult {
+                ok: true,
+                kind: "dialogue",
+                speaker: "Sumur Batu 4 Pilar",
+                role: "Aula Timur Laut",
+                pages: vec![
+                    "Dari dasar sumur yang hitam pekat tercium bau lumpur rawa dan air laut yang menyengat.",
+                    "Ukiran di bibir sumur berbunyi: \"Terowongan di timur menembus akar Pulau Nusakambangan. Hanya yang berani melewati sarang Kawuk yang dapat mencapai tangga spiral keluar.\"",
                 ],
                 item_gained: None,
             },
             "claw_marks" => DialogueResult {
                 ok: true,
                 kind: "dialogue",
-                speaker: "Bekas Cakaran Dinding Utara",
-                role: "Jejak Misterius",
+                speaker: "Bekas Cakaran & Catatan Korban Gua",
+                role: "Labirin Gua Bawah Tanah",
                 pages: vec![
-                    "Tiga guratan cakar dalam merobek beton dinding luar, setinggi bahu manusia dewasa, masih berbau amis lumpur hutan.",
-                    "\"Sesuatu di luar sana lebih besar dari komodo biasa... dan ia tahu ada manusia di balik tembok ini.\"",
+                    "Tiga guratan cakar dalam merobek batu gua di dekat sisa pakaian tahanan yang robek. Bau amis hutan sangat pekat di lorong ini.",
+                    "\"Seekor Kawuk Pengintai berpatroli di ruang gua tengah! Manfaatkan pulau batu atau lorong sempit untuk memutar dan capai Tangga Spiral Batu di ujung tenggara!\"",
                 ],
                 item_gained: None,
             },
@@ -1523,11 +1778,10 @@ impl GameEngine {
                     DialogueResult {
                         ok: true,
                         kind: "dialogue",
-                        speaker: "Generator Cadangan Selatan",
-                        role: "Listrik Koridor Diredupkan",
+                        speaker: "Tuas Generator Timur Laut",
+                        role: "Listrik Penjara Diredupkan",
                         pages: vec![
-                            "*BZZZT...* Generator cadangan dimatikan! Lampu koridor Blok Isolasi meredup gelap.",
-                            "Jarak pandang senter seluruh Sipir Patroli kini memendek (76 px → 48 px). Kesempatan emas untuk menyelinap ke Pos Jaga dan Gerbang Timur!",
+                            "*KLANK! BZZZT...* Generator cadangan dimatikan! Jangkauan senter seluruh Sipir Patroli kini memendek drastis (76 px → 48 px).",
                         ],
                         item_gained: None,
                     }
@@ -1535,10 +1789,10 @@ impl GameEngine {
                     DialogueResult {
                         ok: true,
                         kind: "dialogue",
-                        speaker: "Generator Cadangan Selatan",
+                        speaker: "Tuas Generator Timur Laut",
                         role: "Listrik Menyala Kembali",
                         pages: vec![
-                            "Generator cadangan dinyalakan kembali. Penerangan koridor dan jangkauan senter sipir kembali normal.",
+                            "Generator cadangan dinyalakan kembali. Jangkauan senter sipir kembali normal.",
                         ],
                         item_gained: None,
                     }
@@ -1552,10 +1806,10 @@ impl GameEngine {
                     ok: true,
                     kind: "dialogue",
                     speaker: "Berkas Daftar Pemindahan & Bukti Kasus",
-                    role: "Item Kunci Cerita (True Ending)",
+                    role: "Kantor Kepala Sipir — Item True Ending",
                     pages: vec![
-                        "Anda menemukan map rahasia berstempel merah! Namamu tercantum di baris pertama: \"PEMINDAHAN TENGAH MALAM — ZONA LUAR PAGAR\".",
-                        "Di balik lembar itu terselip dokumen asli yang membuktikan dakwaanmu direkayasa. Bawa berkas ini hingga mencapai Perahu Pelarian di Area 3 untuk membuka True Ending!",
+                        "Di laci meja Kepala Sipir Anda menemukan map berstempel merah: namamu tertulis di baris pertama \"PEMINDAHAN TENGAH MALAM — GUA TIMUR\".",
+                        "Di baliknya terselip bukti rekayasa kasus yang membuktikan ketidakbersalahanmu! Bawa berkas ini hingga Perahu Pelarian di Area 3 untuk membuka True Ending!",
                     ],
                     item_gained: Some("Berkas Bukti Ketidakbersalahan"),
                 }
@@ -1567,11 +1821,11 @@ impl GameEngine {
                 DialogueResult {
                     ok: true,
                     kind: "dialogue",
-                    speaker: "Kartu Akses Sipir",
-                    role: "Meja Pos Jaga Timur Laut",
+                    speaker: "Kartu Akses Gerbang Utama",
+                    role: "Kantor Kepala Sipir",
                     pages: vec![
-                        "Anda mengambil Kartu Akses magnetik milik Kepala Sipir dari meja Pos Jaga!",
-                        "Menuju Panel Gerbang di sisi timur blok (baris tengah-kanan), aktifkan panel dengan E, lalu lewati gerbang besi keluar menuju Area 1.",
+                        "Anda mengambil Kartu Akses magnetik milik Kepala Sipir!",
+                        "Kini Anda dapat membuka Panel Gerbang Utama di sisi timur Blok Sel menuju Aula Tengah Oktagonal (atau tetap lewat Jalur Servis selatan).",
                     ],
                     item_gained: Some("Kartu Akses Sipir"),
                 }
@@ -1581,10 +1835,10 @@ impl GameEngine {
                     DialogueResult {
                         ok: true,
                         kind: "dialogue",
-                        speaker: "Panel Gerbang Blok Timur",
-                        role: "Gerbang Sudah Terbuka",
+                        speaker: "Panel Gerbang Utama Blok Sel",
+                        role: "Gerbang Terbuka",
                         pages: vec![
-                            "Lampu indikator hijau menyala. Berjalanlah ke kanan melewati Gerbang Besi Timur untuk kabur ke halaman luar penjara (Area 1)!",
+                            "Gerbang besi timur sudah terbuka. Lewati gerbang untuk memasuki Area 0B: Aula Tengah Oktagonal!",
                         ],
                         item_gained: None,
                     }
@@ -1595,11 +1849,10 @@ impl GameEngine {
                     DialogueResult {
                         ok: true,
                         kind: "dialogue",
-                        speaker: "Panel Gerbang Blok Timur",
+                        speaker: "Panel Gerbang Utama Blok Sel",
                         role: "Akses Diterima!",
                         pages: vec![
-                            "*BEEP! KLANG!* Kartu Akses diterima. Kunci berat Gerbang Besi Timur terlepas dengan derit keras!",
-                            "Cepat lewati gerbang di sebelah kanan sebelum sipir menutup blok—kabut luar Nusakambangan telah menunggumu.",
+                            "*BEEP! KLANG!* Gerbang Besi Utama terbuka dengan derit berat! Jalan menuju Aula Tengah Oktagonal kini terbuka di sebelah kanan.",
                         ],
                         item_gained: None,
                     }
@@ -1607,11 +1860,10 @@ impl GameEngine {
                     DialogueResult {
                         ok: true,
                         kind: "dialogue",
-                        speaker: "Panel Gerbang Blok Timur",
+                        speaker: "Panel Gerbang Utama Blok Sel",
                         role: "Akses Ditolak",
                         pages: vec![
-                            "Panel keamanan berkedip merah: \"BUTUH KARTU AKSES SIPIR\".",
-                            "Menyelinaplah ke Pos Jaga & Ruang Arsip di sudut timur laut blok untuk mengambil Kartu Akses.",
+                            "Panel berkedip merah: \"BUTUH KARTU AKSES SIPIR\". Ambil Kartu Akses di Kantor Kepala Sipir (pojok barat bawah), atau cari Jalur Servis selatan di balik dapur!",
                         ],
                         item_gained: None,
                     }
@@ -1620,9 +1872,9 @@ impl GameEngine {
             _ => DialogueResult {
                 ok: true,
                 kind: "dialogue",
-                speaker: "Blok Isolasi Penjara",
+                speaker: "Kompleks Penjara Nusakambangan",
                 role: "Pengamatan",
-                pages: vec!["Dinding beton lembap dan bau besi berkarat menyelimuti ruangan."],
+                pages: vec!["Dinding batu tua lembap dan aroma karat menyelimuti lorong gelap ini."],
                 item_gained: None,
             },
         };
@@ -1631,7 +1883,7 @@ impl GameEngine {
 
     fn blocks_sight(&self, px: f32, py: f32) -> bool {
         match self.tile_at(px, py) {
-            1 | 12 | 13 => true,
+            1 | 12 | 13 | 20 | 26 => true,
             14 => !self.cell_unlocked,
             16 => !self.gate_unlocked,
             _ => false,
@@ -1715,12 +1967,14 @@ impl GameEngine {
             self.audio_events |= AUDIO_SPOTTED;
         }
         if caught {
-            // Tertangkap senter sipir: kurangi HP ringan & kembalikan ke depan Sel 01 (item prolog tetap aman)
+            // Tertangkap senter sipir: kurangi HP ringan & kembalikan ke titik aman sub-zona saat ini
             self.survival_hp = (self.survival_hp - 10).max(20);
             self.hit_flash = 14;
             self.audio_events |= AUDIO_ALARM;
             self.spotted = false;
-            self.player_pos = if self.cell_unlocked {
+            self.player_pos = if self.map_id == LEVEL_HALL_ID {
+                Vec2::new(32.0, 144.0)
+            } else if self.cell_unlocked {
                 Vec2::new(64.0, 112.0)
             } else {
                 Vec2::new(32.0, 112.0)
@@ -1754,7 +2008,19 @@ impl GameEngine {
                 nearest = dist;
             }
 
-            let sees = trainer_can_see(k.pos, k.dir, player_pos, 72.0, 60.0) || dist < 30.0;
+            let raw_sees = trainer_can_see(k.pos, k.dir, player_pos, 72.0, 60.0) || dist < 30.0;
+            let sees = if self.map_id == LEVEL_CAVES_ID {
+                let in_shadow = self.in_shadow && self.player_vel.norm() < 0.2;
+                let cave_detect = !in_shadow || dist < 24.0;
+                raw_sees
+                    && cave_detect
+                    && self.has_line_of_sight(
+                        k.pos.add(Vec2::new(8.0, 8.0)),
+                        player_pos.add(Vec2::new(8.0, 8.0)),
+                    )
+            } else {
+                raw_sees
+            };
             if sees {
                 any_spotted = true;
                 k.alerted = true;
@@ -1958,7 +2224,7 @@ impl GameEngine {
 
     fn map_dims(&self) -> (usize, usize) {
         match self.map_id.as_str() {
-            LEVEL_PRISON_ID => (32, 22),
+            LEVEL_PRISON_ID | LEVEL_HALL_ID | LEVEL_CAVES_ID => (PRISON_COLS, PRISON_ROWS),
             LEVEL_BRIDGE_ID => (24, 16),
             _ => (15, 10),
         }
@@ -1973,7 +2239,9 @@ impl GameEngine {
             .div_euclid(16)
             .clamp(0, (rows - 1) as i32) as usize;
         match self.map_id.as_str() {
-            LEVEL_PRISON_ID => MAP_PRISON[ty][tx],
+            LEVEL_PRISON_ID => MAP_PRISON_BLOCK[ty][tx],
+            LEVEL_HALL_ID => MAP_PRISON_HALL[ty][tx],
+            LEVEL_CAVES_ID => MAP_PRISON_CAVES[ty][tx],
             LEVEL_BRIDGE_ID => MAP_BRIDGE[ty][tx],
             LEVEL_COURTYARD_ID => MAP_COURTYARD[ty][tx],
             _ => MAP_VALLEY[ty][tx],
@@ -1982,7 +2250,7 @@ impl GameEngine {
 
     fn is_solid(&self, px: f32, py: f32) -> bool {
         match self.tile_at(px, py) {
-            1 | 5 | 9 | 12 | 13 | 17 | 19 => true,
+            1 | 5 | 9 | 12 | 13 | 17 | 19 | 20 | 22 | 24 | 26 => true,
             6 => !self.bridge_open,
             14 => !self.cell_unlocked,
             16 => !self.gate_unlocked,
@@ -2003,11 +2271,28 @@ impl GameEngine {
 
     fn camera_offset(&self) -> (i32, i32) {
         let (cols, rows) = self.map_dims();
-        let max_x = (cols * 16).saturating_sub(WIDTH) as f32;
-        let max_y = (rows * 16).saturating_sub(HEIGHT) as f32;
-        let cam_x = (self.player_pos.x + 8.0 - (WIDTH as f32) * 0.5).clamp(0.0, max_x);
-        let cam_y = (self.player_pos.y + 8.0 - (HEIGHT as f32) * 0.5).clamp(0.0, max_y);
-        (cam_x.round() as i32, cam_y.round() as i32)
+        let map_w = (cols * 16) as i32;
+        let map_h = (rows * 16) as i32;
+        let fb_w = self.fb_width as i32;
+        let fb_h = self.fb_height as i32;
+
+        let cam_x = if map_w <= fb_w {
+            -((fb_w - map_w) / 2)
+        } else {
+            let max_x = (map_w - fb_w) as f32;
+            (self.player_pos.x + 8.0 - (fb_w as f32) * 0.5)
+                .clamp(0.0, max_x)
+                .round() as i32
+        };
+        let cam_y = if map_h <= fb_h {
+            -((fb_h - map_h) / 2)
+        } else {
+            let max_y = (map_h - fb_h) as f32;
+            (self.player_pos.y + 8.0 - (fb_h as f32) * 0.5)
+                .clamp(0.0, max_y)
+                .round() as i32
+        };
+        (cam_x, cam_y)
     }
 
     fn math_to_world(v: Vec2) -> (f32, f32) {
@@ -2018,11 +2303,17 @@ impl GameEngine {
     }
 
     fn draw_rect(&mut self, x: i32, y: i32, w: i32, h: i32, rgba: [u8; 4]) {
+        let fb_w = self.fb_width as i32;
+        let fb_h = self.fb_height as i32;
         for dy in 0..h {
+            let py = y + dy;
+            if py < 0 || py >= fb_h {
+                continue;
+            }
             for dx in 0..w {
-                let (px, py) = (x + dx, y + dy);
-                if px >= 0 && px < WIDTH as i32 && py >= 0 && py < HEIGHT as i32 {
-                    let idx = ((py as usize) * WIDTH + (px as usize)) * 4;
+                let px = x + dx;
+                if px >= 0 && px < fb_w {
+                    let idx = ((py as usize) * self.fb_width + (px as usize)) * 4;
                     self.buffer[idx..idx + 4].copy_from_slice(&rgba);
                 }
             }
@@ -2038,6 +2329,8 @@ impl GameEngine {
     }
 
     fn draw_sprite(&mut self, x: i32, y: i32, width: usize, pixels: &[u8], flip_x: bool) {
+        let fb_w = self.fb_width as i32;
+        let fb_h = self.fb_height as i32;
         for (index, rgba) in pixels.chunks_exact(4).enumerate() {
             if rgba[3] == 0 {
                 continue;
@@ -2046,8 +2339,8 @@ impl GameEngine {
             let column = if flip_x { width - 1 - column } else { column };
             let px = x + column as i32;
             let py = y + (index / width) as i32;
-            if (0..WIDTH as i32).contains(&px) && (0..HEIGHT as i32).contains(&py) {
-                let offset = (py as usize * WIDTH + px as usize) * 4;
+            if px >= 0 && px < fb_w && py >= 0 && py < fb_h {
+                let offset = (py as usize * self.fb_width + px as usize) * 4;
                 self.buffer[offset..offset + 4].copy_from_slice(rgba);
             }
         }
@@ -2063,17 +2356,19 @@ impl GameEngine {
 
     fn blend_rect(&mut self, x: i32, y: i32, w: i32, h: i32, rgb: [u8; 3], alpha: u16) {
         let inv = 255u16.saturating_sub(alpha);
+        let fb_w = self.fb_width as i32;
+        let fb_h = self.fb_height as i32;
         for dy in 0..h {
             let py = y + dy;
-            if py < 0 || py >= HEIGHT as i32 {
+            if py < 0 || py >= fb_h {
                 continue;
             }
             for dx in 0..w {
                 let px = x + dx;
-                if px < 0 || px >= WIDTH as i32 {
+                if px < 0 || px >= fb_w {
                     continue;
                 }
-                let offset = (py as usize * WIDTH + px as usize) * 4;
+                let offset = (py as usize * self.fb_width + px as usize) * 4;
                 for ch in 0..3 {
                     let dst = u16::from(self.buffer[offset + ch]);
                     let src = u16::from(rgb[ch]);
@@ -2083,26 +2378,41 @@ impl GameEngine {
         }
     }
 
-    fn apply_lighting(&mut self, player_sx: i32, player_sy: i32) {
-        let cx = (player_sx + 8).clamp(16, WIDTH as i32 - 16) as f32;
-        let cy = (player_sy + 8).clamp(16, HEIGHT as i32 - 16) as f32;
-        let is_prison = self.map_id == LEVEL_PRISON_ID;
+    fn current_braziers(&self) -> &'static [(f32, f32)] {
+        match self.map_id.as_str() {
+            LEVEL_PRISON_ID => &BRAZIERS_PRISON_BLOCK,
+            LEVEL_HALL_ID => &BRAZIERS_PRISON_HALL,
+            LEVEL_CAVES_ID => &BRAZIERS_PRISON_CAVES,
+            _ => &[],
+        }
+    }
+
+    fn apply_lighting(&mut self, player_sx: i32, player_sy: i32, cam_x: i32, cam_y: i32) {
+        let fb_w = self.fb_width;
+        let fb_h = self.fb_height;
+        let cx = (player_sx + 8).clamp(16, (fb_w as i32 - 16).max(16)) as f32;
+        let cy = (player_sy + 8).clamp(16, (fb_h as i32 - 16).max(16)) as f32;
+        let is_prison = self.is_prison_zone();
+        let is_cave = self.map_id == LEVEL_CAVES_ID;
         let is_fog = !is_prison && self.current_weather == "Berawan";
         let is_rain = !is_prison && self.current_weather == "Hujan";
+        let scale_r = (fb_w as f32 / DEFAULT_WIDTH as f32).clamp(1.0, 1.55);
         let (inner_r, outer_r, min_brightness) = if self.lightning_flash > 0 && !is_prison {
-            (180.0_f32, 300.0_f32, 0.94_f32)
+            (180.0_f32 * scale_r, 300.0_f32 * scale_r, 0.94_f32)
+        } else if is_cave {
+            (54.0 * scale_r, 150.0 * scale_r, 0.34)
         } else if is_prison {
             if self.generator_off {
-                (56.0, 150.0, 0.36)
+                (56.0 * scale_r, 155.0 * scale_r, 0.38)
             } else {
-                (68.0, 170.0, 0.46)
+                (70.0 * scale_r, 180.0 * scale_r, 0.48)
             }
         } else if is_fog {
-            (68.0, 175.0, 0.56)
+            (68.0 * scale_r, 175.0 * scale_r, 0.56)
         } else if is_rain {
-            (74.0, 185.0, 0.58)
+            (74.0 * scale_r, 185.0 * scale_r, 0.58)
         } else {
-            (84.0, 196.0, 0.65)
+            (84.0 * scale_r, 196.0 * scale_r, 0.65)
         };
         let span = (outer_r - inner_r).max(1.0);
         let spotted = self.spotted;
@@ -2114,36 +2424,91 @@ impl GameEngine {
             0u8
         };
 
-        for y in 0..HEIGHT {
+        // Kumpulkan point lights obor/anglo api hangat yang tampak di layar (berkedip halus)
+        let flicker = ((self.frame_tick / 8) % 3) as f32 * 2.5 - 2.5;
+        let light_radius = if is_cave { 52.0 + flicker } else { 62.0 + flicker };
+        let light_r2 = light_radius * light_radius;
+        let screen_lights: Vec<(f32, f32)> = self
+            .current_braziers()
+            .iter()
+            .filter_map(|&(bx, by)| {
+                let sx = bx + 8.0 - cam_x as f32;
+                let sy = by + 8.0 - cam_y as f32;
+                if sx >= -light_radius
+                    && sx <= fb_w as f32 + light_radius
+                    && sy >= -light_radius
+                    && sy <= fb_h as f32 + light_radius
+                {
+                    Some((sx, sy))
+                } else {
+                    None
+                }
+            })
+            .collect();
+
+        for y in 0..fb_h {
             let dy = y as f32 - cy;
-            for x in 0..WIDTH {
+            for x in 0..fb_w {
                 let dx = x as f32 - cx;
                 let dist = (dx * dx + dy * dy).sqrt();
                 let t = ((dist - inner_r) / span).clamp(0.0, 1.0);
                 let smooth = t * t * (3.0 - 2.0 * t);
-                let shade = ((1.0 - (1.0 - min_brightness) * smooth) * 255.0) as u16;
-                let offset = (y * WIDTH + x) * 4;
+                let mut brightness = 1.0 - (1.0 - min_brightness) * smooth;
+
+                let mut warm_glow = 0.0_f32;
+                if !screen_lights.is_empty() {
+                    for &(lx, ly) in &screen_lights {
+                        let ldx = x as f32 - lx;
+                        let ldy = y as f32 - ly;
+                        let d2 = ldx * ldx + ldy * ldy;
+                        if d2 < light_r2 {
+                            let f = 1.0 - (d2 / light_r2).sqrt();
+                            let contrib = f * f;
+                            brightness = (brightness + contrib * 0.55).min(1.08);
+                            warm_glow = (warm_glow + contrib).min(1.0);
+                        }
+                    }
+                }
+
+                let shade = (brightness * 255.0).clamp(0.0, 275.0) as u16;
+                let offset = (y * fb_w + x) * 4;
+
+                // Jangan beri warm glow ke piksel void hitam murni (6, 7, 10)
+                let is_void = self.buffer[offset] <= 7
+                    && self.buffer[offset + 1] <= 8
+                    && self.buffer[offset + 2] <= 11;
 
                 for ch in 0..3 {
-                    let mut val = ((u16::from(self.buffer[offset + ch]) * shade) / 255) as u8;
-                    if self.lightning_flash > 0 {
+                    let mut val =
+                        (((u32::from(self.buffer[offset + ch]) * u32::from(shade)) / 255).min(255))
+                            as u8;
+                    if !is_void && warm_glow > 0.01 {
+                        let boost = match ch {
+                            0 => (warm_glow * 46.0) as u8,
+                            1 => (warm_glow * 24.0) as u8,
+                            _ => (warm_glow * 5.0) as u8,
+                        };
+                        val = val.saturating_add(boost);
+                    }
+                    if self.lightning_flash > 0 && !is_prison {
                         let flash = if ch == 2 { 34 } else { 24 };
                         val = val.saturating_add(flash);
                     } else if is_fog && smooth > 0.25 {
-                        // Kabut tipis kebiruan di tepi layar agar lingkungan sekitar tetap jelas
                         let fog = (smooth * 12.0) as u8;
                         val = val.saturating_add(fog);
                     }
                     self.buffer[offset + ch] = val;
                 }
 
+                let edge_dark = (255u16).saturating_sub(shade.min(255));
                 if spotted {
-                    let glow = ((255 - shade) / 5) as u8;
+                    let glow = (edge_dark / 5) as u8;
                     self.buffer[offset] = self.buffer[offset].saturating_add(glow);
                 }
                 if hurt_boost > 0 {
-                    let edge_hurt = (((255 - shade) * u16::from(hurt_boost)) / 255) as u8;
-                    self.buffer[offset] = self.buffer[offset].saturating_add(edge_hurt.max(hurt_boost / 3));
+                    let edge_hurt = ((edge_dark * u16::from(hurt_boost)) / 255) as u8;
+                    self.buffer[offset] =
+                        self.buffer[offset].saturating_add(edge_hurt.max(hurt_boost / 3));
                 }
             }
         }
@@ -2197,19 +2562,31 @@ impl GameEngine {
     }
 
     fn render(&mut self) {
+        // Isi seluruh framebuffer dengan void hitam pekat (#06070a) agar peta kompak & luar ruangan menyatu mulus
+        for chunk in self.buffer.chunks_exact_mut(4) {
+            chunk.copy_from_slice(&[6, 7, 10, 255]);
+        }
+
         let (cols, rows) = self.map_dims();
         let (cam_x, cam_y) = self.camera_offset();
+        let fb_w = self.fb_width as i32;
+        let fb_h = self.fb_height as i32;
 
         for ty in 0..rows {
             for tx in 0..cols {
                 let tile = match self.map_id.as_str() {
-                    LEVEL_PRISON_ID => MAP_PRISON[ty][tx],
+                    LEVEL_PRISON_ID => MAP_PRISON_BLOCK[ty][tx],
+                    LEVEL_HALL_ID => MAP_PRISON_HALL[ty][tx],
+                    LEVEL_CAVES_ID => MAP_PRISON_CAVES[ty][tx],
                     LEVEL_BRIDGE_ID => MAP_BRIDGE[ty][tx],
                     LEVEL_COURTYARD_ID => MAP_COURTYARD[ty][tx],
                     _ => MAP_VALLEY[ty][tx],
                 };
+                if tile == 20 {
+                    continue;
+                }
                 let (px, py) = (tx as i32 * 16 - cam_x, ty as i32 * 16 - cam_y);
-                if px + 16 <= 0 || px >= WIDTH as i32 || py + 16 <= 0 || py >= HEIGHT as i32 {
+                if px + 16 <= 0 || px >= fb_w || py + 16 <= 0 || py >= fb_h {
                     continue;
                 }
                 let base_color = match tile {
@@ -2235,21 +2612,35 @@ impl GameEngine {
                     8 => [70, 68, 60, 255],
                     9 => [70, 68, 60, 255],
                     10 => [34, 27, 20, 255],
-                    11 => [31, 34, 39, 255],
-                    12 => [18, 20, 25, 255],
-                    13 => [25, 28, 34, 255],
-                    14 => [28, 31, 37, 255],
-                    15 => [14, 16, 22, 255],
+                    11 => [52, 54, 58, 255],
+                    12 => [27, 28, 33, 255],
+                    13 => [36, 38, 43, 255],
+                    14 => [44, 46, 51, 255],
+                    15 => [19, 21, 27, 255],
                     16 => {
                         if self.gate_unlocked {
-                            [24, 44, 34, 255]
+                            [30, 58, 42, 255]
                         } else {
-                            [40, 22, 24, 255]
+                            [54, 28, 30, 255]
                         }
                     }
-                    17 => [31, 34, 39, 255],
-                    18 => [24, 31, 37, 255],
-                    19 => [24, 29, 38, 255],
+                    17 => [52, 54, 58, 255],
+                    18 => {
+                        if self.map_id == LEVEL_CAVES_ID {
+                            [44, 38, 32, 255]
+                        } else {
+                            [38, 44, 48, 255]
+                        }
+                    }
+                    19 => [34, 38, 46, 255],
+                    21 => [16, 17, 20, 255],
+                    22 => [24, 54, 68, 255],
+                    23 => [94, 66, 40, 255],
+                    24 => [52, 54, 58, 255],
+                    25 => [64, 53, 43, 255],
+                    26 => [32, 27, 23, 255],
+                    27 => [46, 52, 58, 255],
+                    28 => [48, 44, 39, 255],
                     _ => [18, 33, 26, 255],
                 };
                 self.draw_rect(px, py, 16, 16, base_color);
@@ -2333,115 +2724,188 @@ impl GameEngine {
                         self.draw_rect(px + 9, py + 10, 5, 2, [24, 38, 32, 255]);
                     }
                     11 => {
-                        // Lantai beton penjara dingin dengan nat & retakan halus
-                        self.draw_rect(px, py + 15, 16, 1, [24, 26, 31, 255]);
-                        self.draw_rect(px + 15, py, 1, 16, [24, 26, 31, 255]);
-                        if (tx + ty * 3) % 5 == 0 {
-                            self.draw_rect(px + 4, py + 6, 4, 1, [22, 24, 28, 255]);
-                            self.draw_rect(px + 7, py + 7, 1, 3, [22, 24, 28, 255]);
+                        // Lantai ubin batu penjara tua (gaya map-penjara.jpeg) + bayangan di bawah tembok
+                        self.draw_rect(px, py + 7, 16, 1, [40, 42, 46, 255]);
+                        self.draw_rect(px, py + 15, 16, 1, [38, 40, 44, 255]);
+                        self.draw_rect(px + 7, py, 1, 7, [40, 42, 46, 255]);
+                        self.draw_rect(px + 15, py + 8, 1, 8, [38, 40, 44, 255]);
+                        if (tx + ty * 3) % 4 == 0 {
+                            self.draw_rect(px + 2, py + 2, 4, 4, [58, 60, 64, 255]);
+                        }
+                        if ty > 0 && self.tile_at(tx as f32 * 16.0 + 8.0, (ty - 1) as f32 * 16.0 + 8.0) == 12 {
+                            self.blend_rect(px, py, 16, 4, [8, 9, 12], 125);
                         }
                     }
                     12 => {
-                        // Dinding beton penjara gelap bertumpuk + lampu darurat merah berkedip di beberapa kolom
-                        self.draw_rect(px, py, 16, 2, [44, 48, 56, 255]);
-                        self.draw_rect(px, py + 8, 16, 1, [12, 14, 18, 255]);
-                        self.draw_rect(px + 7, py + 2, 1, 6, [12, 14, 18, 255]);
-                        self.draw_rect(px + 3, py + 9, 1, 7, [12, 14, 18, 255]);
-                        if (ty == 0 || ty == 12) && (tx == 8 || tx == 16 || tx == 24) {
-                            let blink = (self.frame_tick / 28 + tx as u32) % 3 != 0;
-                            let led = if blink && !self.generator_off {
-                                [215, 52, 58, 255]
-                            } else {
-                                [78, 24, 28, 255]
-                            };
-                            self.draw_rect(px + 6, py + 12, 4, 2, led);
-                        }
+                        // Dinding batu 3/4 penjara tua dengan tepi mahkota terang & celah bata gelap
+                        self.draw_rect(px, py, 16, 3, [68, 70, 76, 255]);
+                        self.draw_rect(px, py + 3, 16, 1, [16, 17, 20, 255]);
+                        self.draw_rect(px, py + 9, 16, 1, [14, 15, 18, 255]);
+                        self.draw_rect(px + 7, py + 4, 1, 5, [14, 15, 18, 255]);
+                        self.draw_rect(px + 3, py + 10, 1, 6, [14, 15, 18, 255]);
+                        self.draw_rect(px + 12, py + 10, 1, 6, [14, 15, 18, 255]);
                     }
                     13 => {
-                        // Jeruji besi sel berkarat (vertikal/horizontal mengikuti orientasi)
-                        if ty == 9 {
-                            self.draw_rect(px, py + 6, 16, 4, [58, 62, 70, 255]);
+                        // Jeruji besi berkarat vertikal/horizontal
+                        if ty == 3 || ty == 9 || ty == 5 || ty == 15 {
+                            self.draw_rect(px, py + 6, 16, 3, [54, 56, 62, 255]);
                             for bx in (2..16).step_by(4) {
-                                self.draw_rect(px + bx, py + 4, 2, 8, [96, 84, 76, 255]);
+                                self.draw_rect(px + bx, py + 1, 2, 14, [106, 94, 84, 255]);
                             }
                         } else {
-                            self.draw_rect(px + 6, py, 4, 16, [44, 48, 54, 255]);
+                            self.draw_rect(px + 6, py, 3, 16, [54, 56, 62, 255]);
                             for by in (2..16).step_by(4) {
-                                self.draw_rect(px + 4, py + by, 8, 2, [96, 84, 76, 255]);
+                                self.draw_rect(px + 2, py + by, 12, 2, [106, 94, 84, 255]);
                             }
                         }
                     }
                     14 => {
                         // Pintu jeruji Sel 01 (terkunci vs terbuka)
                         if self.cell_unlocked {
-                            self.draw_rect(px + 2, py, 12, 2, [74, 82, 92, 255]);
-                            self.draw_rect(px + 2, py + 14, 12, 2, [74, 82, 92, 255]);
+                            self.draw_rect(px + 2, py, 12, 2, [82, 88, 96, 255]);
+                            self.draw_rect(px + 2, py + 14, 12, 2, [82, 88, 96, 255]);
                         } else {
                             self.draw_rect(px + 5, py, 6, 16, [52, 44, 40, 255]);
                             for by in (2..16).step_by(4) {
-                                self.draw_rect(px + 3, py + by, 10, 2, [118, 98, 84, 255]);
+                                self.draw_rect(px + 3, py + by, 10, 2, [122, 102, 86, 255]);
                             }
-                            self.draw_rect(px + 6, py + 6, 4, 4, [218, 174, 68, 255]);
+                            self.draw_rect(px + 6, py + 6, 4, 4, [228, 184, 72, 255]);
                         }
                     }
                     15 => {
-                        // Zona bayangan/ceruk sembunyi dari senter sipir
-                        self.draw_dither(px, py, 16, 16, [9, 11, 16, 255]);
-                        self.draw_rect(px + 1, py + 1, 14, 1, [20, 24, 34, 255]);
+                        // Ceruk bayangan gelap untuk stealth dari senter sipir / Kawuk gua
+                        self.draw_dither(px, py, 16, 16, [11, 13, 18, 255]);
+                        self.draw_rect(px + 1, py + 1, 14, 1, [26, 30, 42, 255]);
                     }
                     16 => {
-                        // Gerbang besi blok timur menuju Area 1
+                        // Gerbang besi utama Blok Sel -> Aula Oktagonal
                         if self.gate_unlocked {
-                            self.draw_rect(px + 2, py + 2, 12, 12, [34, 74, 52, 255]);
-                            self.draw_rect(px + 5, py + 6, 6, 4, [110, 224, 148, 255]);
+                            self.draw_rect(px + 2, py + 2, 12, 12, [34, 78, 54, 255]);
+                            self.draw_rect(px + 5, py + 6, 6, 4, [116, 232, 152, 255]);
                         } else {
                             self.draw_rect(px + 2, py, 12, 16, [68, 34, 36, 255]);
                             for bx in (3..14).step_by(3) {
-                                self.draw_rect(px + bx, py, 2, 16, [112, 86, 82, 255]);
+                                self.draw_rect(px + bx, py, 2, 16, [116, 90, 84, 255]);
                             }
-                            self.draw_rect(px + 4, py + 7, 8, 2, [225, 72, 78, 255]);
+                            self.draw_rect(px + 4, py + 7, 8, 2, [232, 74, 80, 255]);
                         }
                     }
                     17 => {
-                        // Furnitur penjara (kasur sel di kiri, meja arsip di kanan, mesin di selatan)
-                        if tx <= 4 {
-                            // Kasur besi tahanan kusam
-                            self.draw_rect(px + 2, py + 2, 12, 12, [58, 52, 48, 255]);
-                            self.draw_rect(px + 3, py + 3, 10, 3, [126, 122, 112, 255]);
-                            self.draw_rect(px + 3, py + 6, 10, 7, [78, 66, 58, 255]);
-                        } else if ty >= 14 {
-                            // Mesin / pipa generator berkarat
-                            self.draw_rect(px + 2, py + 2, 12, 12, [48, 52, 58, 255]);
-                            self.draw_rect(px + 4, py + 4, 8, 3, [86, 66, 48, 255]);
-                            self.draw_rect(px + 4, py + 9, 8, 3, [32, 36, 42, 255]);
+                        // Furnitur kontekstual: kasur jerami di sel, meja makan kayu di dapur, rak/meja di kantor
+                        if self.map_id == LEVEL_PRISON_ID && ty >= 14 && ty <= 16 && tx >= 10 && tx <= 18 {
+                            // Meja makan kayu panjang Kantin/Dapur
+                            self.draw_rect(px + 1, py + 3, 14, 10, [98, 66, 38, 255]);
+                            self.draw_rect(px + 2, py + 4, 12, 8, [120, 84, 48, 255]);
+                            self.draw_rect(px + 2, py + 11, 12, 2, [68, 44, 24, 255]);
+                        } else if self.map_id == LEVEL_PRISON_ID && ty >= 18 && tx <= 10 {
+                            // Rak buku / meja Kantor Kepala Sipir
+                            self.draw_rect(px + 1, py + 2, 14, 12, [76, 52, 34, 255]);
+                            self.draw_rect(px + 3, py + 4, 10, 3, [148, 122, 88, 255]);
+                            self.draw_rect(px + 3, py + 9, 10, 3, [52, 36, 24, 255]);
+                        } else if self.map_id == LEVEL_CAVES_ID {
+                            // Peti kayu tua di dalam gua
+                            self.draw_rect(px + 3, py + 4, 10, 9, [84, 58, 34, 255]);
+                            self.draw_rect(px + 3, py + 7, 10, 2, [46, 36, 28, 255]);
+                            self.draw_rect(px + 7, py + 6, 2, 3, [202, 168, 86, 255]);
                         } else {
-                            // Rak arsip / meja pos jaga sipir
-                            self.draw_rect(px + 1, py + 2, 14, 12, [68, 52, 38, 255]);
-                            self.draw_rect(px + 3, py + 4, 10, 3, [146, 138, 120, 255]);
-                            self.draw_rect(px + 3, py + 9, 10, 3, [54, 40, 28, 255]);
+                            // Kasur jerami / ranjang sel kusam
+                            self.draw_rect(px + 2, py + 2, 12, 12, [66, 56, 44, 255]);
+                            self.draw_rect(px + 3, py + 3, 10, 3, [154, 142, 114, 255]);
+                            self.draw_rect(px + 3, py + 6, 10, 7, [108, 88, 56, 255]);
                         }
                     }
                     18 => {
-                        // Beton lembap & genangan bocor mencekam
-                        self.draw_dither(px, py, 16, 16, [19, 26, 33, 255]);
-                        self.draw_rect(px + 3, py + 5, 7, 3, [16, 28, 38, 255]);
-                        self.draw_rect(px + 5, py + 6, 3, 1, [46, 68, 86, 255]);
+                        // Lantai lembap, lumut & genangan gelap
+                        self.draw_dither(px, py, 16, 16, [26, 32, 36, 255]);
+                        self.draw_rect(px + 3, py + 5, 7, 3, [20, 34, 42, 255]);
+                        self.draw_rect(px + 5, py + 6, 3, 1, [54, 78, 92, 255]);
                     }
                     19 => {
-                        // Konsol elektronik: Generator Selatan atau Panel Gerbang Timur
-                        self.draw_rect(px + 2, py + 2, 12, 12, [34, 40, 52, 255]);
-                        let active = if tx >= 25 {
-                            self.gate_unlocked
+                        // Tungku Dapur (9, 13 di prison_block) vs Panel/Tuas Keamanan
+                        if self.map_id == LEVEL_PRISON_ID && tx == 9 && ty == 13 {
+                            self.draw_rect(px + 1, py + 1, 14, 14, [66, 62, 60, 255]);
+                            let glow = if (self.frame_tick / 10) % 2 == 0 {
+                                [245, 142, 44, 255]
+                            } else {
+                                [222, 96, 32, 255]
+                            };
+                            self.draw_rect(px + 4, py + 6, 8, 6, glow);
+                            self.draw_rect(px + 6, py + 8, 4, 3, [255, 226, 120, 255]);
                         } else {
-                            !self.generator_off
-                        };
-                        let led = if active {
-                            [72, 210, 126, 255]
-                        } else {
-                            [228, 74, 82, 255]
-                        };
-                        self.draw_rect(px + 4, py + 4, 8, 4, led);
-                        self.draw_rect(px + 4, py + 10, 8, 2, [96, 106, 126, 255]);
+                            self.draw_rect(px + 2, py + 2, 12, 12, [34, 40, 52, 255]);
+                            let active = if self.map_id == LEVEL_PRISON_ID {
+                                self.gate_unlocked
+                            } else {
+                                !self.generator_off
+                            };
+                            let led = if active {
+                                [72, 210, 126, 255]
+                            } else {
+                                [228, 74, 82, 255]
+                            };
+                            self.draw_rect(px + 4, py + 4, 8, 4, led);
+                            self.draw_rect(px + 4, py + 10, 8, 2, [96, 106, 126, 255]);
+                        }
+                    }
+                    21 => {
+                        // Kisi-kisi besi lantai Aula Oktagonal (floor grate)
+                        self.draw_rect(px, py, 16, 1, [68, 70, 78, 255]);
+                        self.draw_rect(px, py + 15, 16, 1, [68, 70, 78, 255]);
+                        self.draw_rect(px, py, 1, 16, [68, 70, 78, 255]);
+                        self.draw_rect(px + 15, py, 1, 16, [68, 70, 78, 255]);
+                        for i in (3..15).step_by(4) {
+                            self.draw_rect(px + i, py + 1, 2, 14, [52, 54, 62, 255]);
+                            self.draw_rect(px + 1, py + i, 14, 2, [44, 46, 54, 255]);
+                        }
+                    }
+                    22 => {
+                        // Aliran air saluran/gorong-gorong beranimasi
+                        let flow = ((self.frame_tick / 10) as i32) % 8;
+                        self.draw_rect(px + ((2 + flow) % 11), py + 4, 5, 1, [54, 104, 124, 255]);
+                        self.draw_rect(px + ((7 + flow) % 10), py + 11, 5, 1, [44, 88, 108, 255]);
+                    }
+                    23 => {
+                        // Jembatan kayu melengkung di atas saluran air selatan
+                        self.draw_rect(px, py, 16, 2, [64, 42, 24, 255]);
+                        self.draw_rect(px, py + 14, 16, 2, [64, 42, 24, 255]);
+                        for bx in (3..16).step_by(4) {
+                            self.draw_rect(px + bx, py + 2, 1, 12, [58, 38, 22, 255]);
+                        }
+                    }
+                    24 => {
+                        // Sumur batu melingkar di Aula Timur Laut
+                        self.draw_rect(px + 1, py + 1, 14, 14, [82, 86, 94, 255]);
+                        self.draw_rect(px + 3, py + 3, 10, 10, [14, 22, 30, 255]);
+                        self.draw_rect(px + 5, py + 5, 6, 6, [8, 14, 20, 255]);
+                        self.draw_rect(px + 6, py + 7, 3, 1, [48, 86, 108, 255]);
+                    }
+                    25 => {
+                        // Lantai tanah & kerikil gua bawah tanah
+                        self.draw_dither(px, py, 16, 16, [54, 44, 36, 255]);
+                        if (tx * 5 + ty * 3) % 7 == 0 {
+                            self.draw_rect(px + 4, py + 6, 3, 2, [76, 64, 52, 255]);
+                        }
+                    }
+                    26 => {
+                        // Dinding batu gua organik gelap bergerigi
+                        self.draw_rect(px, py, 16, 3, [50, 42, 36, 255]);
+                        self.draw_dither(px, py + 3, 16, 13, [24, 20, 17, 255]);
+                        self.draw_rect(px + 3, py + 6, 6, 2, [44, 37, 31, 255]);
+                        self.draw_rect(px + 8, py + 11, 5, 2, [44, 37, 31, 255]);
+                    }
+                    27 => {
+                        // Lengkungan/tangga transisi antar sub-zona penjara
+                        self.draw_rect(px + 1, py + 1, 14, 14, [38, 44, 52, 255]);
+                        self.draw_rect(px + 3, py + 3, 10, 2, [152, 128, 84, 255]);
+                        self.draw_rect(px + 3, py + 7, 10, 2, [132, 108, 68, 255]);
+                        self.draw_rect(px + 3, py + 11, 10, 2, [112, 88, 54, 255]);
+                    }
+                    28 => {
+                        // Tangga spiral batu keluar gua menuju Area 1 (`vector_valley`)
+                        self.draw_rect(px + 1, py + 1, 14, 14, [76, 72, 62, 255]);
+                        self.draw_rect(px + 3, py + 3, 10, 10, [118, 112, 94, 255]);
+                        self.draw_rect(px + 5, py + 5, 6, 6, [182, 214, 152, 255]);
+                        self.draw_rect(px + 7, py + 7, 2, 2, [42, 46, 38, 255]);
                     }
                     _ => {}
                 }
@@ -2449,7 +2913,12 @@ impl GameEngine {
         }
 
         match self.map_id.as_str() {
-            LEVEL_PRISON_ID => self.render_prison_overlay(cam_x, cam_y),
+            LEVEL_PRISON_ID | LEVEL_HALL_ID | LEVEL_CAVES_ID => {
+                self.render_prison_overlay(cam_x, cam_y);
+                if self.map_id == LEVEL_CAVES_ID {
+                    self.render_kawuks(cam_x, cam_y);
+                }
+            }
             LEVEL_BRIDGE_ID => {
                 self.render_bridge_overlay(cam_x, cam_y);
                 self.render_kawuks(cam_x, cam_y);
@@ -2483,10 +2952,10 @@ impl GameEngine {
                 );
             }
         }
-        if self.map_id != LEVEL_PRISON_ID {
+        if !self.is_prison_zone() {
             self.render_weather_overlay();
         }
-        self.apply_lighting(player_sx, player_sy);
+        self.apply_lighting(player_sx, player_sy, cam_x, cam_y);
     }
 
     fn draw_flashlight_cone(&mut self, origin: Vec2, dir: Vec2, range: f32, cam_x: i32, cam_y: i32, alerted: bool) {
@@ -2525,50 +2994,81 @@ impl GameEngine {
     }
 
     fn render_prison_overlay(&mut self, cam_x: i32, cam_y: i32) {
-        // 1. Coretan dinding Sel 01 & bekas cakaran dinding utara
-        let wx = PRISON_WALL_NOTE_POS.0 as i32 - cam_x;
-        let wy = PRISON_WALL_NOTE_POS.1 as i32 - cam_y;
-        self.draw_rect(wx + 3, wy + 5, 10, 6, [156, 146, 124, 255]);
-        self.draw_rect(wx + 4, wy + 7, 7, 1, [68, 42, 38, 255]);
-        self.draw_rect(wx + 4, wy + 9, 5, 1, [68, 42, 38, 255]);
+        let fb_w = self.fb_width as i32;
+        let fb_h = self.fb_height as i32;
+        let fire_idx = (self.frame_tick as usize / 10) % OBOR_FIRE.len();
 
-        let cx = PRISON_CLAW_MARKS_POS.0 as i32 - cam_x;
-        let cy = PRISON_CLAW_MARKS_POS.1 as i32 - cam_y;
-        self.draw_rect(cx + 3, cy + 4, 2, 10, [138, 34, 38, 255]);
-        self.draw_rect(cx + 7, cy + 3, 2, 11, [158, 38, 42, 255]);
-        self.draw_rect(cx + 11, cy + 5, 2, 9, [138, 34, 38, 255]);
-
-        // 2. Item prolog yang belum diambil (Berkas Bukti & Kartu Akses Sipir)
-        if !self.has_evidence {
-            let ex = PRISON_EVIDENCE_POS.0 as i32 - cam_x;
-            let ey = PRISON_EVIDENCE_POS.1 as i32 - cam_y;
-            self.draw_rect(ex + 3, ey + 3, 10, 10, [214, 196, 152, 255]);
-            self.draw_rect(ex + 5, ey + 5, 6, 2, [196, 54, 58, 255]);
-            self.draw_rect(ex + 5, ey + 8, 6, 1, [74, 68, 60, 255]);
-        }
-        if !self.has_keycard {
-            let kx = PRISON_KEYCARD_POS.0 as i32 - cam_x;
-            let ky = PRISON_KEYCARD_POS.1 as i32 - cam_y;
-            let pulse = if (self.frame_tick / 14) % 2 == 0 {
-                [125, 224, 255, 255]
-            } else {
-                [82, 178, 232, 255]
-            };
-            self.draw_rect(kx + 2, ky + 4, 12, 8, [26, 36, 52, 255]);
-            self.draw_rect(kx + 3, ky + 5, 10, 6, pulse);
-            self.draw_rect(kx + 4, ky + 6, 3, 3, [245, 212, 92, 255]);
+        // 1. Anglo / Obor Api Hangat Aseprite di setiap sub-zona penjara
+        for &(bx, by) in self.current_braziers() {
+            // Skip posisi tungku dapur yang sudah digambar sebagai tile 19
+            if self.map_id == LEVEL_PRISON_ID && (bx - PRISON_HEARTH_POS.0).abs() < 1.0 && (by - PRISON_HEARTH_POS.1).abs() < 1.0 {
+                continue;
+            }
+            let sx = bx as i32 - cam_x;
+            let sy = by as i32 - cam_y;
+            self.draw_sprite(sx, sy, 16, OBOR_FIRE[fire_idx], false);
         }
 
-        // 3. NPC Tahanan Ramah: Pak Darma (Sel 02) & Napi Saksi (Sel 03)
-        let dx = PRISON_DARMA_POS.0 as i32 - cam_x;
-        let dy = PRISON_DARMA_POS.1 as i32 - cam_y;
-        self.draw_sprite(dx, dy, 16, NAPI_SENIOR_IDLE, false);
+        // 2. Elemen spesifik per sub-zona (0A Blok Sel, 0B Aula Oktagonal & Sumur, 0C Labirin Gua)
+        match self.map_id.as_str() {
+            LEVEL_PRISON_ID => {
+                // Coretan dinding Sel 01
+                let wx = PRISON_WALL_NOTE_POS.0 as i32 - cam_x;
+                let wy = PRISON_WALL_NOTE_POS.1 as i32 - cam_y;
+                self.draw_rect(wx + 3, wy + 5, 10, 6, [156, 146, 124, 255]);
+                self.draw_rect(wx + 4, wy + 7, 7, 1, [68, 42, 38, 255]);
+                self.draw_rect(wx + 4, wy + 9, 5, 1, [68, 42, 38, 255]);
 
-        let sx = PRISON_SAKSI_POS.0 as i32 - cam_x;
-        let sy = PRISON_SAKSI_POS.1 as i32 - cam_y;
-        self.draw_sprite(sx, sy, 16, NAPI_SAKSI_IDLE, false);
+                // Item Kantor Kepala Sipir (Berkas Bukti & Kartu Akses)
+                if !self.has_evidence {
+                    let ex = PRISON_EVIDENCE_POS.0 as i32 - cam_x;
+                    let ey = PRISON_EVIDENCE_POS.1 as i32 - cam_y;
+                    self.draw_rect(ex + 3, ey + 3, 10, 10, [214, 196, 152, 255]);
+                    self.draw_rect(ex + 5, ey + 5, 6, 2, [196, 54, 58, 255]);
+                    self.draw_rect(ex + 5, ey + 8, 6, 1, [74, 68, 60, 255]);
+                }
+                if !self.has_keycard {
+                    let kx = PRISON_KEYCARD_POS.0 as i32 - cam_x;
+                    let ky = PRISON_KEYCARD_POS.1 as i32 - cam_y;
+                    let pulse = if (self.frame_tick / 14) % 2 == 0 {
+                        [125, 224, 255, 255]
+                    } else {
+                        [82, 178, 232, 255]
+                    };
+                    self.draw_rect(kx + 2, ky + 4, 12, 8, [26, 36, 52, 255]);
+                    self.draw_rect(kx + 3, ky + 5, 10, 6, pulse);
+                    self.draw_rect(kx + 4, ky + 6, 3, 3, [245, 212, 92, 255]);
+                }
 
-        // 4. Kerucut senter + Sprite Sipir Patroli
+                // NPC Tahanan Ramah: Pak Darma (Sel 02) & Napi Saksi (Sel 03)
+                self.draw_sprite(
+                    PRISON_DARMA_POS.0 as i32 - cam_x,
+                    PRISON_DARMA_POS.1 as i32 - cam_y,
+                    16,
+                    NAPI_SENIOR_IDLE,
+                    false,
+                );
+                self.draw_sprite(
+                    PRISON_SAKSI_POS.0 as i32 - cam_x,
+                    PRISON_SAKSI_POS.1 as i32 - cam_y,
+                    16,
+                    NAPI_SAKSI_IDLE,
+                    false,
+                );
+            }
+            LEVEL_CAVES_ID => {
+                // Bekas cakaran Kawuk & kain sobek korban di lorong gua atas
+                let cx = CAVES_CLAW_MARKS_POS.0 as i32 - cam_x;
+                let cy = CAVES_CLAW_MARKS_POS.1 as i32 - cam_y;
+                self.draw_rect(cx + 2, cy + 4, 2, 10, [146, 36, 40, 255]);
+                self.draw_rect(cx + 6, cy + 3, 2, 11, [168, 42, 46, 255]);
+                self.draw_rect(cx + 10, cy + 5, 2, 9, [146, 36, 40, 255]);
+                self.draw_rect(cx + 4, cy + 12, 6, 3, [196, 112, 48, 255]);
+            }
+            _ => {}
+        }
+
+        // 3. Kerucut senter + Sprite Sipir Patroli (di Area 0A & 0B)
         let range = if self.generator_off { 48.0 } else { 76.0 };
         let guards = self.guards.clone();
         for g in &guards {
@@ -2578,7 +3078,7 @@ impl GameEngine {
         for g in &guards {
             let gx = g.pos.x.round() as i32 - cam_x;
             let gy = g.pos.y.round() as i32 - cam_y;
-            if gx + 16 < 0 || gx >= WIDTH as i32 || gy + 16 < 0 || gy >= HEIGHT as i32 {
+            if gx + 16 < 0 || gx >= fb_w || gy + 16 < 0 || gy >= fb_h {
                 continue;
             }
             let frame = if g.pause_ticks > 0 {
@@ -2593,18 +3093,20 @@ impl GameEngine {
             }
         }
 
-        // 5. Indikator tombol 'E' di atas NPC/objek terdekat
+        // 4. Indikator tombol 'E' di atas NPC/objek terdekat
         let nearby = self.get_nearby_interactable();
         let prompt_pos = match nearby.as_str() {
             "wall_note" => Some(PRISON_WALL_NOTE_POS),
             "darma" => Some(PRISON_DARMA_POS),
             "cell_door" => Some(PRISON_CELL_DOOR_POS),
             "saksi" => Some(PRISON_SAKSI_POS),
-            "claw_marks" => Some(PRISON_CLAW_MARKS_POS),
-            "generator" => Some(PRISON_GENERATOR_POS),
+            "hearth" => Some(PRISON_HEARTH_POS),
             "evidence" => Some(PRISON_EVIDENCE_POS),
             "keycard" => Some(PRISON_KEYCARD_POS),
             "gate_panel" => Some(PRISON_GATE_PANEL_POS),
+            "well_lore" => Some(HALL_WELL_LORE_POS),
+            "generator" => Some(HALL_GENERATOR_POS),
+            "claw_marks" => Some(CAVES_CLAW_MARKS_POS),
             _ => None,
         };
         if let Some((ox, oy)) = prompt_pos {
@@ -2666,30 +3168,32 @@ impl GameEngine {
     }
 
     fn render_weather_overlay(&mut self) {
+        let fb_w = self.fb_width as i32;
+        let fb_h = self.fb_height as i32;
         match self.current_weather.as_str() {
             "Cerah" => {
                 if self.map_id == LEVEL_COURTYARD_ID {
-                    self.draw_rect(222, 4, 8, 8, [235, 200, 90, 255]);
+                    self.draw_rect(fb_w - 18, 4, 8, 8, [235, 200, 90, 255]);
                 }
             }
             "Berawan" => {
                 // Kabut tipis transparan melayang + ikon awan (tidak menutupi objek peta)
                 let drift = (self.frame_tick / 4) as i32;
-                for i in 0..4 {
-                    let fx = ((i * 67 + drift) % (WIDTH as i32 + 44)) - 34;
-                    let fy = 20 + i * 36;
-                    self.blend_rect(fx, fy, 38, 4, [155, 168, 184], 28);
+                for i in 0..5 {
+                    let fx = ((i * 79 + drift) % (fb_w + 48)) - 36;
+                    let fy = 20 + i * ((fb_h / 5).max(24));
+                    self.blend_rect(fx, fy, 42, 4, [155, 168, 184], 26);
                 }
-                self.draw_rect(214, 6, 18, 6, [185, 194, 208, 255]);
-                self.draw_rect(218, 3, 10, 4, [206, 214, 226, 255]);
+                self.draw_rect(fb_w - 26, 6, 18, 6, [185, 194, 208, 255]);
+                self.draw_rect(fb_w - 22, 3, 10, 4, [206, 214, 226, 255]);
             }
             "Hujan" => {
                 self.tint_screen(-18, -12, 12);
                 // Hujan deras animasi diagonal
                 let offset = (self.frame_tick * 4) as i32;
-                for i in 0..40 {
-                    let rx = ((i * 23 + offset) % (WIDTH as i32)).abs();
-                    let ry = ((i * 17 + offset * 2) % (HEIGHT as i32)).abs();
+                for i in 0..52 {
+                    let rx = ((i * 23 + offset) % fb_w).abs();
+                    let ry = ((i * 17 + offset * 2) % fb_h).abs();
                     self.draw_rect(rx, ry, 1, 6, [155, 210, 250, 255]);
                 }
             }
@@ -2698,11 +3202,13 @@ impl GameEngine {
     }
 
     fn render_kawuks(&mut self, cam_x: i32, cam_y: i32) {
+        let fb_w = self.fb_width as i32;
+        let fb_h = self.fb_height as i32;
         let kawuks = self.kawuks.clone();
         for k in &kawuks {
             let tx = k.pos.x.round() as i32 - cam_x;
             let ty = k.pos.y.round() as i32 - cam_y;
-            if tx + 24 < 0 || tx - 8 >= WIDTH as i32 || ty + 24 < 0 || ty - 16 >= HEIGHT as i32 {
+            if tx + 24 < 0 || tx - 8 >= fb_w || ty + 24 < 0 || ty - 16 >= fb_h {
                 continue;
             }
             let distance = self.player_pos.sub(k.pos).norm();
@@ -3025,10 +3531,9 @@ mod tests {
     fn prison_prologue_quest_unlocks_cell_and_gate_to_area_1_and_true_ending() {
         let mut engine = GameEngine::new(32.0, 112.0, LEVEL_PRISON_ID, false, &[]);
         assert_eq!(engine.get_map_id(), LEVEL_PRISON_ID);
-        // Pintu Sel 01 (80, 112) awalnya terkunci (solid)
         assert!(engine.is_solid(80.0, 112.0));
 
-        // Dekati jeruji bawah Sel 01 -> bicara dengan Pak Darma untuk Kawat Kunci
+        // 1. Area 0A (`prison_block`): Bicara dengan Pak Darma -> dapat Kawat Kunci
         engine.player_pos = Vec2::new(32.0, 128.0);
         assert_eq!(engine.get_nearby_interactable(), "darma");
         let darma: serde_json::Value = serde_json::from_str(&engine.interact("")).unwrap();
@@ -3036,37 +3541,49 @@ mod tests {
         assert_eq!(darma["kind"], "dialogue");
         assert_eq!(darma["item_gained"], "Kawat Pembuka Kunci");
 
-        // Buka pintu Sel 01
+        // 2. Buka pintu Sel 01
         engine.player_pos = Vec2::new(64.0, 112.0);
         assert_eq!(engine.get_nearby_interactable(), "cell_door");
         engine.interact("");
         assert!(!engine.is_solid(80.0, 112.0));
 
-        // Ambil Berkas Bukti & Kartu Akses di Ruang Arsip Timur Laut
-        engine.player_pos = Vec2::new(432.0, 32.0);
+        // 3. Ambil Berkas Bukti & Kartu Akses di Kantor Kepala Sipir (barat bawah)
+        engine.player_pos = Vec2::new(64.0, 304.0);
         assert_eq!(engine.get_nearby_interactable(), "evidence");
         engine.interact("");
         assert!(engine.has_evidence());
 
-        engine.player_pos = Vec2::new(432.0, 96.0);
+        engine.player_pos = Vec2::new(128.0, 304.0);
         assert_eq!(engine.get_nearby_interactable(), "keycard");
         engine.interact("");
 
-        // Buka Panel Gerbang Timur -> gerbang (480, 224) terbuka
-        assert!(engine.is_solid(480.0, 224.0));
-        engine.player_pos = Vec2::new(448.0, 192.0);
+        // 4. Buka Panel Gerbang Utama (27, 7) -> gerbang (28, 8) terbuka menuju Area 0B (`prison_hall`)
+        assert!(engine.is_solid(448.0, 128.0));
+        engine.player_pos = Vec2::new(416.0, 112.0);
         assert_eq!(engine.get_nearby_interactable(), "gate_panel");
         engine.interact("");
-        assert!(!engine.is_solid(480.0, 224.0));
+        assert!(!engine.is_solid(448.0, 128.0));
 
-        // Melangkah melewati gerbang timur memindahkan pemain ke Area 1 (vector_valley)
-        engine.player_pos = Vec2::new(480.0, 224.0);
+        engine.player_pos = Vec2::new(448.0, 128.0);
+        engine.portal_cooldown = 0;
+        engine.update();
+        assert_eq!(engine.get_map_id(), LEVEL_HALL_ID);
+
+        // 5. Area 0B (`prison_hall`) -> lewati gerbang timur (28, 9) menuju Area 0C (`prison_caves`)
+        engine.player_pos = Vec2::new(448.0, 144.0);
+        engine.portal_cooldown = 0;
+        engine.update();
+        assert_eq!(engine.get_map_id(), LEVEL_CAVES_ID);
+        assert_eq!(engine.kawuks.len(), 1, "Labirin Gua harus memiliki 1 Kawuk Pengintai");
+
+        // 6. Area 0C (`prison_caves`) -> naik Tangga Spiral Batu (27, 15) menuju Area 1 (`vector_valley`)
+        engine.player_pos = Vec2::new(CAVES_STAIRS_POS.0, CAVES_STAIRS_POS.1);
         engine.portal_cooldown = 0;
         engine.update();
         assert_eq!(engine.get_map_id(), LEVEL_VALLEY_ID);
         assert!(engine.consume_prison_escaped_notice());
 
-        // Berkas Bukti tetap aktif hingga Area 3 -> memicu True Ending di perahu
+        // 7. Berkas Bukti tetap aktif hingga Area 3 -> memicu True Ending di perahu
         engine.set_level(LEVEL_COURTYARD_ID);
         engine.player_pos = Vec2::new(192.0, 80.0);
         let esc: serde_json::Value = serde_json::from_str(&engine.interact("")).unwrap();
@@ -3074,25 +3591,59 @@ mod tests {
     }
 
     #[test]
-    fn prison_guard_flashlight_respects_walls_and_generator_dimmer() {
+    fn prison_guard_flashlight_respects_walls_generator_minimap_viewport_and_reset() {
         let mut engine = GameEngine::new(32.0, 112.0, LEVEL_PRISON_ID, false, &[]);
-        // Sipir 1 di (112, 64) tidak boleh melihat menembus dinding Sel 01 ke (32, 112)
-        assert!(!engine.has_line_of_sight(Vec2::new(120.0, 72.0), Vec2::new(40.0, 120.0)));
+        // Sipir 1 tidak boleh melihat menembus dinding Sel 01
+        assert!(!engine.has_line_of_sight(Vec2::new(120.0, 88.0), Vec2::new(40.0, 120.0)));
+        assert!(engine.has_line_of_sight(Vec2::new(120.0, 88.0), Vec2::new(220.0, 88.0)));
 
-        // Di koridor terbuka pada garis lurus yang sama, garis pandang terbuka
-        assert!(engine.has_line_of_sight(Vec2::new(120.0, 72.0), Vec2::new(200.0, 72.0)));
+        // Semua sipir & Kawuk Pengintai di ketiga sub-zona tidak boleh nyangkut tembok
+        for zone in [LEVEL_PRISON_ID, LEVEL_HALL_ID, LEVEL_CAVES_ID] {
+            engine.set_level(zone);
+            for g in &engine.guards {
+                assert!(!engine.hits_wall(g.pos.x, g.pos.y), "Guard nyangkut di {zone}");
+                for wp in &g.waypoints {
+                    assert!(!engine.hits_wall(wp.x, wp.y), "Waypoint guard nyangkut di {zone}");
+                }
+            }
+            for k in &engine.kawuks {
+                assert!(!engine.hits_wall(k.pos.x, k.pos.y), "Kawuk nyangkut di {zone}");
+            }
+        }
 
-        // Generator selatan bisa dimatikan
-        engine.player_pos = Vec2::new(208.0, 272.0);
+        // Tuas Generator di Area 0B (`prison_hall`) bisa dimatikan
+        engine.set_level(LEVEL_HALL_ID);
+        engine.player_pos = Vec2::new(416.0, 32.0);
         assert_eq!(engine.get_nearby_interactable(), "generator");
         engine.interact("");
         let state: serde_json::Value =
             serde_json::from_str(&engine.get_prison_state_json()).unwrap();
         assert_eq!(state["generator_off"], true);
 
-        // Semua sipir mulai di tile berjalan (tidak nyangkut tembok)
-        for g in &engine.guards {
-            assert!(!engine.hits_wall(g.pos.x, g.pos.y));
-        }
+        // Minimap fog-of-war menandai tile sekitar pemain sebagai explored
+        let mm: serde_json::Value = serde_json::from_str(&engine.get_minimap_json()).unwrap();
+        assert_eq!(mm["cols"], 30);
+        assert_eq!(mm["rows"], 22);
+        let explored_count = mm["explored"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|v| v.as_u64() == Some(1))
+            .count();
+        assert!(explored_count > 10);
+
+        // Resize viewport fullscreen dinamis bekerja aman
+        engine.resize_viewport(426, 240);
+        assert_eq!(engine.get_fb_width(), 426);
+        assert_eq!(engine.get_fb_height(), 240);
+
+        // Reset mengembalikan seluruh progres ke awal Sel 01
+        engine.reset_all();
+        assert_eq!(engine.get_map_id(), LEVEL_PRISON_ID);
+        assert!(!engine.has_evidence());
+        let reset_state: serde_json::Value =
+            serde_json::from_str(&engine.get_prison_state_json()).unwrap();
+        assert_eq!(reset_state["generator_off"], false);
+        assert_eq!(reset_state["cell_unlocked"], false);
     }
 }

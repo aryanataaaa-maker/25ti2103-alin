@@ -59,3 +59,8 @@ pub const NAPI_SENIOR_IDLE: Sprite16Frame =
 
 pub const NAPI_SAKSI_IDLE: Sprite16Frame =
     include_bytes!("../../assets/sprites/napi_saksi_idle.rgba");
+
+pub const OBOR_FIRE: [Sprite16Frame; 2] = [
+    include_bytes!("../../assets/sprites/obor_0.rgba"),
+    include_bytes!("../../assets/sprites/obor_1.rgba"),
+];
