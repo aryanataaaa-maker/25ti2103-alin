@@ -29,15 +29,33 @@
     .modal-card h2 { margin: 0; font-size: 18px; letter-spacing: 1px; color: #f7768e; }
     .modal-card.victory h2 { color: #9ece6a; }
     .modal-card p { margin: 0; font-size: 12px; color: #c0caf5; line-height: 1.55; }
-    #dialogue-overlay { position: fixed; inset: 0; background: rgba(7, 8, 13, 0.72); display: none; justify-content: center; align-items: flex-end; z-index: 22; padding: 20px 16px 28px; }
+    #dialogue-overlay { position: fixed; inset: 0; background: rgba(5, 6, 10, 0.62); display: none; justify-content: center; align-items: flex-end; z-index: 22; padding: 16px 14px 22px; }
     #dialogue-overlay.visible { display: flex; }
-    .dialogue-card { max-width: 660px; width: 100%; background: #161822; border: 2px solid #73533d; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85); }
-    .dialogue-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid #2e3348; padding-bottom: 6px; }
-    .dialogue-speaker { font-size: 13px; font-weight: bold; color: #e0af68; }
-    .dialogue-role { font-size: 11px; color: #a9b1d6; }
-    .dialogue-body { font-size: 12.5px; color: #e2e6f3; line-height: 1.55; min-height: 44px; }
-    .dialogue-item { display: none; padding: 5px 8px; border-radius: 5px; background: #1e3326; border: 1px solid #4c8c64; color: #9ece6a; font-size: 11px; font-weight: bold; }
-    .dialogue-item.visible { display: block; }
+    .dialogue-stage { position: relative; width: min(95vw, 880px); aspect-ratio: 880 / 277; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.92)); font-family: Georgia, 'Palatino Linotype', 'Book Antiqua', serif; -webkit-font-smoothing: antialiased; }
+    .dialogue-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; image-rendering: auto; pointer-events: none; user-select: none; }
+    .dialogue-nameplate { position: absolute; left: 4.9%; top: 0.9%; width: 19.4%; height: 9.4%; display: flex; align-items: center; justify-content: center; padding: 0 6px; text-align: center; font-size: clamp(8.5px, 1.32vw, 13px); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #ece2cf; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+    .dialogue-portrait-slot { position: absolute; left: 5.11%; top: 19.86%; width: 18.52%; height: 64.98%; overflow: hidden; display: flex; align-items: center; justify-content: center; pointer-events: none; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.72); }
+    #dialogue-portrait-img { width: 100%; height: 100%; object-fit: cover; image-rendering: auto; display: block; transition: filter 0.2s ease; }
+    #dialogue-portrait-img.tone-saksi { filter: saturate(0.65) contrast(1.08) hue-rotate(-14deg) brightness(0.95); }
+    #dialogue-portrait-img.tone-prolog { filter: sepia(0.28) contrast(1.12) brightness(0.82); }
+    #dialogue-emblem { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; background: radial-gradient(circle at 50% 42%, rgba(88, 72, 54, 0.34), rgba(16, 15, 13, 0.92)); color: #d8c39c; text-align: center; padding: 8px; }
+    #dialogue-emblem.visible { display: flex; }
+    #dialogue-emblem-icon { font-size: clamp(24px, 4.2vw, 44px); filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.85)); }
+    #dialogue-emblem-tag { font-family: monospace; font-size: clamp(7.5px, 0.95vw, 10px); letter-spacing: 0.08em; text-transform: uppercase; color: #b6a485; opacity: 0.9; }
+    .dialogue-content { position: absolute; left: 28.8%; top: 17.5%; width: 64.8%; height: 67.5%; display: flex; flex-direction: column; justify-content: space-between; padding: 2px 10px 4px 6px; cursor: pointer; }
+    .dialogue-meta-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px solid rgba(182, 160, 128, 0.16); padding-bottom: 3px; }
+    .dialogue-role { font-family: Georgia, serif; font-style: italic; font-size: clamp(8.5px, 1.15vw, 12px); color: #bfb095; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dialogue-meta-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    #dialogue-page { font-family: monospace; font-size: clamp(8.5px, 1.05vw, 11px); color: #cbb68e; opacity: 0.88; }
+    #btn-dialogue-close { background: rgba(24, 22, 20, 0.65); color: #cbbba0; border: 1px solid rgba(168, 146, 114, 0.4); border-radius: 3px; padding: 1px 6px; font-family: monospace; font-size: clamp(8.5px, 1vw, 11px); cursor: pointer; line-height: 1.3; }
+    #btn-dialogue-close:hover { background: rgba(96, 42, 42, 0.78); color: #fff; border-color: #d98282; }
+    .dialogue-body { flex: 1; display: flex; align-items: center; font-size: clamp(10.5px, 1.72vw, 16.5px); color: #efe8da; line-height: 1.5; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9); overflow-y: auto; padding: 4px 36px 4px 0; }
+    .dialogue-item { display: none; align-self: flex-start; padding: 3px 9px; border-radius: 4px; background: rgba(28, 52, 36, 0.85); border: 1px solid rgba(124, 186, 134, 0.55); color: #b7e4b2; font-family: monospace; font-size: clamp(8.5px, 1.05vw, 11px); font-weight: bold; margin-bottom: 2px; }
+    .dialogue-item.visible { display: inline-block; }
+    .dialogue-hint { font-family: monospace; font-size: clamp(7.5px, 0.95vw, 10px); color: rgba(206, 192, 166, 0.7); letter-spacing: 0.04em; }
+    #btn-dialogue-next { position: absolute; left: 88.8%; top: 73.2%; width: 5.4%; height: 11.4%; background: transparent; border: none; border-radius: 4px; cursor: pointer; padding: 0; transition: box-shadow 0.2s ease, background 0.2s ease; animation: dlgPulse 1.6s ease-in-out infinite; }
+    #btn-dialogue-next:hover { background: rgba(232, 184, 108, 0.22); box-shadow: 0 0 12px rgba(232, 184, 108, 0.55); }
+    @keyframes dlgPulse { 0%, 100% { box-shadow: 0 0 0 rgba(232, 184, 108, 0); } 50% { box-shadow: 0 0 10px rgba(232, 184, 108, 0.42); } }
     .obj-list { display: flex; flex-direction: column; gap: 5px; }
     .obj-item { padding: 5px 8px; border-radius: 5px; background: #161722; border-left: 3px solid #565f89; font-size: 11px; color: #c0caf5; line-height: 1.35; }
     .obj-item.done { border-left-color: #9ece6a; color: #9ece6a; text-decoration: line-through; opacity: 0.78; }
@@ -161,21 +179,30 @@
     </div>
   </div>
 
-  <div id="dialogue-overlay" role="dialog" aria-modal="true" aria-label="Dialog Prolog Penjara">
-    <div class="dialogue-card">
-      <div class="dialogue-head">
-        <div>
-          <div id="dialogue-speaker" class="dialogue-speaker">Pak Darma</div>
-          <div id="dialogue-role" class="dialogue-role">Tahanan Senior — Sel 02</div>
+  <div id="dialogue-overlay" role="dialog" aria-modal="true" aria-label="Dialog Percakapan">
+    <div class="dialogue-stage">
+      <img class="dialogue-bg" src="./ui/dialogue_box.png?v=1" alt="" draggable="false" />
+      <div id="dialogue-speaker" class="dialogue-nameplate">TAHANAN (NPC)</div>
+      <div class="dialogue-portrait-slot">
+        <img id="dialogue-portrait-img" src="./ui/portrait_tahanan_npc.png?v=1" alt="Potret Pembicara" draggable="false" />
+        <div id="dialogue-emblem">
+          <span id="dialogue-emblem-icon">📜</span>
+          <span id="dialogue-emblem-tag">ARSIP</span>
         </div>
-        <span id="dialogue-page" class="badge badge-locked">1 / 1</span>
       </div>
-      <div id="dialogue-body" class="dialogue-body"></div>
-      <div id="dialogue-item" class="dialogue-item"></div>
-      <div class="btn-row" style="justify-content:flex-end;">
-        <button id="btn-dialogue-next" class="action-btn" style="background:#e0af68;color:#1a1b26;" type="button">Lanjut (E / Spasi)</button>
-        <button id="btn-dialogue-close" class="action-btn btn-secondary" type="button">Tutup</button>
+      <div id="dialogue-content" class="dialogue-content" title="Klik atau tekan E / Spasi untuk lanjut">
+        <div class="dialogue-meta-row">
+          <div id="dialogue-role" class="dialogue-role">Tahanan Senior — Sel 02</div>
+          <div class="dialogue-meta-actions">
+            <span id="dialogue-page">1 / 1</span>
+            <button id="btn-dialogue-close" type="button" title="Tutup dialog (Esc)">✕</button>
+          </div>
+        </div>
+        <div id="dialogue-body" class="dialogue-body"></div>
+        <div id="dialogue-item" class="dialogue-item"></div>
+        <div id="dialogue-hint" class="dialogue-hint">Klik atau tekan [E / Spasi] untuk lanjut · [Esc] Tutup</div>
       </div>
+      <button id="btn-dialogue-next" type="button" aria-label="Lanjut dialog" title="Lanjut (E / Spasi)"></button>
     </div>
   </div>
 
@@ -1333,6 +1360,12 @@
     const dialoguePageEl = document.getElementById('dialogue-page');
     const dialogueBodyEl = document.getElementById('dialogue-body');
     const dialogueItemEl = document.getElementById('dialogue-item');
+    const dialogueHintEl = document.getElementById('dialogue-hint');
+    const dialogueContentEl = document.getElementById('dialogue-content');
+    const dialoguePortraitImg = document.getElementById('dialogue-portrait-img');
+    const dialogueEmblem = document.getElementById('dialogue-emblem');
+    const dialogueEmblemIcon = document.getElementById('dialogue-emblem-icon');
+    const dialogueEmblemTag = document.getElementById('dialogue-emblem-tag');
     const dialogueNextBtn = document.getElementById('btn-dialogue-next');
     const dialogueCloseBtn = document.getElementById('btn-dialogue-close');
 
@@ -1341,11 +1374,70 @@
       let idx = 0;
       let itemGained = null;
 
+      function formatNameplate(speaker) {
+        const s = (speaker || 'NARASI').trim();
+        if (s.toLowerCase().includes('pak darma')) return 'PAK DARMA (NPC)';
+        if (s.toLowerCase().includes('napi saksi')) return 'NAPI SAKSI (NPC)';
+        if (s.toLowerCase().includes('prolog')) return 'PROLOG PENJARA';
+        if (s.toLowerCase().includes('berhasil')) return 'PELARIAN';
+        if (s.toLowerCase().includes('berkas')) return 'BERKAS BUKTI';
+        if (s.toLowerCase().includes('kartu akses')) return 'KARTU AKSES';
+        if (s.toLowerCase().includes('gerbang')) return 'PANEL GERBANG';
+        if (s.toLowerCase().includes('jeruji')) return 'PINTU SEL 01';
+        if (s.toLowerCase().includes('generator')) return 'GENERATOR';
+        if (s.toLowerCase().includes('sumur')) return 'SUMUR BATU';
+        if (s.toLowerCase().includes('cakaran')) return 'JEJAK KAWUK';
+        if (s.toLowerCase().includes('tungku')) return 'TUNGKU DAPUR';
+        if (s.toLowerCase().includes('coretan')) return 'CATATAN SEL';
+        return s.length > 18 ? `${s.slice(0, 17)}…` : s;
+      }
+
+      function applyPortrait(speaker) {
+        const s = (speaker || '').toLowerCase();
+        dialoguePortraitImg.className = '';
+        if (s.includes('darma') || s.includes('saksi') || s.includes('prolog') || s.includes('berhasil')) {
+          dialoguePortraitImg.style.display = 'block';
+          dialogueEmblem.classList.remove('visible');
+          if (s.includes('saksi')) dialoguePortraitImg.classList.add('tone-saksi');
+          else if (s.includes('prolog') || s.includes('berhasil')) dialoguePortraitImg.classList.add('tone-prolog');
+          return;
+        }
+        dialoguePortraitImg.style.display = 'none';
+        dialogueEmblem.classList.add('visible');
+        if (s.includes('cakaran')) {
+          dialogueEmblemIcon.textContent = '🐾';
+          dialogueEmblemTag.textContent = 'JEJAK KAWUK';
+        } else if (s.includes('berkas')) {
+          dialogueEmblemIcon.textContent = '📂';
+          dialogueEmblemTag.textContent = 'ARSIP RAHASIA';
+        } else if (s.includes('kartu')) {
+          dialogueEmblemIcon.textContent = '💳';
+          dialogueEmblemTag.textContent = 'AKSES SIPIR';
+        } else if (s.includes('generator')) {
+          dialogueEmblemIcon.textContent = '⚡';
+          dialogueEmblemTag.textContent = 'LISTRIK BLOK';
+        } else if (s.includes('gerbang') || s.includes('jeruji')) {
+          dialogueEmblemIcon.textContent = '🔐';
+          dialogueEmblemTag.textContent = 'KEAMANAN';
+        } else if (s.includes('sumur')) {
+          dialogueEmblemIcon.textContent = '🕳️';
+          dialogueEmblemTag.textContent = 'SUMUR TUA';
+        } else if (s.includes('tungku')) {
+          dialogueEmblemIcon.textContent = '🔥';
+          dialogueEmblemTag.textContent = 'DAPUR BLOK';
+        } else {
+          dialogueEmblemIcon.textContent = '📜';
+          dialogueEmblemTag.textContent = 'CATATAN';
+        }
+      }
+
       function renderPage() {
         dialoguePageEl.textContent = `${idx + 1} / ${pages.length}`;
         dialogueBodyEl.textContent = pages[idx] || '';
         const isLast = idx >= pages.length - 1;
-        dialogueNextBtn.textContent = isLast ? 'Selesai (E / Spasi)' : 'Lanjut (E / Spasi)';
+        dialogueHintEl.textContent = isLast
+          ? 'Klik atau tekan [E / Spasi] untuk selesai'
+          : 'Klik atau tekan [E / Spasi] untuk lanjut · [Esc] Tutup';
         if (isLast && itemGained) {
           dialogueItemEl.textContent = `🎒 Item Diperoleh: ${itemGained}`;
           dialogueItemEl.classList.add('visible');
@@ -1358,8 +1450,9 @@
         pages = Array.isArray(pageList) && pageList.length > 0 ? pageList : ['...'];
         idx = 0;
         itemGained = gained || null;
-        dialogueSpeakerEl.textContent = speaker || 'Narasi';
-        dialogueRoleEl.textContent = role || '';
+        dialogueSpeakerEl.textContent = formatNameplate(speaker);
+        dialogueRoleEl.textContent = role ? `${speaker} — ${role}` : (speaker || '');
+        applyPortrait(speaker);
         renderPage();
         dialogueOverlay.classList.add('visible');
         if (engine) engine.set_dialogue_paused(true);
@@ -1392,7 +1485,14 @@
 
     prisonInteractBtn.addEventListener('click', () => handleInteract());
     dialogueNextBtn.addEventListener('click', () => DialogueUI.advance());
-    dialogueCloseBtn.addEventListener('click', () => DialogueUI.close());
+    dialogueContentEl.addEventListener('click', (e) => {
+      if (e.target === dialogueCloseBtn) return;
+      DialogueUI.advance();
+    });
+    dialogueCloseBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      DialogueUI.close();
+    });
 
     const hpStatEl = document.getElementById('hp-stat');
     const audioBtn = document.getElementById('btn-audio');
