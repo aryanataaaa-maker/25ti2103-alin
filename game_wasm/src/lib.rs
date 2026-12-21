@@ -2,6 +2,7 @@ mod basis;
 mod linalg;
 mod markov;
 mod prison_maps;
+mod matrix_lab;
 mod slimes;
 mod sprites;
 mod vector_items;

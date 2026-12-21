@@ -1,8 +1,14 @@
-# Vector Valley - Starter Kit Aljabar Linear (Bab 3)
+# Escape Nusakambangan - Vector Valley (Sprint 1-3)
 
-Proyek pembelajaran berbasis proyek (*Project-Based Learning*) menggunakan game RPG bergaya Game Boy Advance ($240 \times 160$ piksel) yang berjalan di peramban dengan **Rust + WebAssembly (WASM)** dan menggunakan **Axum + SQLite** di sisi server.
+Game RPG horor-adventure bergaya Game Boy Advance ($240 \times 160$ piksel) yang berjalan di peramban dengan **Rust + WebAssembly (WASM)** dan menggunakan **Axum + SQLite** di sisi server. Tema: seorang tahanan yang kabur dari Nusakambangan sambil diincar kawanan **Kawuk**, predator bipedal bermata merah.
 
-Mahasiswa bertugas mengimplementasikan fondasi matematika **Bab 3: Ruang Vektor Euclidean** (*Elementary Linear Algebra* - Howard Anton), memodifikasi mekanik game berbasis vektor, serta memperbarui skema basis data SQLite untuk menyimpan progres permainan.
+Proyek ini adalah satu game bersambung dengan tiga lantai, masing-masing dibangun di atas jobsheet praktikum Aljabar Linear (*Elementary Linear Algebra* - Howard Anton):
+
+- **Lantai 1 · Vector Valley (Bab 3):** fisika vektor, lantai licin, Wind Zone, dan deteksi Trainer dengan hasil kali titik.
+- **Lantai 2 · Jembatan Vektor (Bab 4):** determinan, span, koordinat dalam basis, dan puzzle jembatan.
+- **Lantai 3 · Pelataran Menara (Bab 5):** rantai Markov, duel turn-based, cuaca, tangkapan, dan riwayat giliran di SQLite.
+
+Bagian 1-8 di bawah adalah materi starter Bab 3 yang dipertahankan sebagai arsip; rincian Sprint 2 dan 3 ada di Bagian 9 dan 10.
 
 | Atribut | Keterangan |
 | :--- | :--- |
@@ -78,16 +84,14 @@ git clone https://github.com/kyeiki/25ti2103-alin.git
 cd 25ti2103-alin
 ```
 
-### Langkah 1: Implementasikan dan Uji Fungsi Vektor (`cargo test`)
+### Langkah 1: Jalankan Uji Unit (`cargo test`)
 
-Buka `game_wasm/src/linalg.rs` dan lengkapi seluruh fungsi bertanda `todo!()`. Jalankan perintah berikut untuk menguji implementasimu.
+Seluruh fungsi vektor Bab 3 sudah diimplementasikan. Jalankan perintah berikut dari folder `game_wasm` untuk memastikan semua uji unit (Bab 3, 4, dan 5) lulus.
 
 ```bash
 cd game_wasm
 cargo test
 ```
-
-Pastikan seluruh uji unit berstatus **`ok`** sebelum melanjutkan.
 
 ### Langkah 2: Kompilasi ke WebAssembly
 
@@ -106,9 +110,9 @@ cd ../server
 cargo run
 ```
 
-Buka **`http://localhost:3000`** di peramban laptop. Untuk mencoba tombol arah virtual di ponsel, akses alamat IP lokal laptop dari jaringan Wi-Fi yang sama.
+Buka **`http://localhost:43104`** di peramban laptop (port dapat diubah lewat `VECTOR_VALLEY_PORT`). Untuk mencoba tombol arah virtual di ponsel, akses alamat IP lokal laptop dari jaringan Wi-Fi yang sama.
 
-Isi nama pengguna dan kata sandi akun uji, misalnya `uji-vector` dan `Vector-Uji-2026!`. Kedua kolom wajib diisi. SQLite menyimpan hash kata sandi yang dihasilkan dengan Argon2id. Klik **Simpan ke SQLite**, nyalakan ulang server, lalu login kembali dengan kredensial yang sama untuk memulai sesi baru dan memuat posisi terakhir.
+Isi nama pengguna dan kata sandi akun uji - lihat Bagian 9 untuk akun Sprint 2 dan Bagian 10 untuk akun Sprint 3. Kedua kolom wajib diisi. SQLite menyimpan hash kata sandi yang dihasilkan dengan Argon2id. Klik **Simpan ke SQLite**, nyalakan ulang server, lalu login kembali dengan kredensial yang sama untuk memulai sesi baru dan memuat posisi terakhir.
 
 ---
 

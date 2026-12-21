@@ -2021,6 +2021,10 @@
         animId = requestAnimationFrame(loop);
       } catch (err) {
         loginErr.textContent = `Terjadi kesalahan: ${err.message}`;
+        if (loginBox.style.display === 'none') {
+          hudEl.style.color = '#f7768e';
+          hudEl.textContent = `Gagal memuat permainan: ${err.message}`;
+        }
         console.error(err);
       } finally {
         loginBtn.disabled = false;
