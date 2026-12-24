@@ -15,7 +15,8 @@
     .action-btn:disabled { opacity: 0.45; cursor: not-allowed; }
     #btn-save { background: #7aa2f7; color: #1a1b26; }
     #btn-reset { background: #3b2029; color: #ff8ca0; border: 1px solid #753445; }
-    #btn-minimap, #btn-panel-toggle, #btn-fullscreen { background: #262b3d; color: #c0caf5; border: 1px solid #3f4766; }
+    #btn-minimap, #btn-panel-toggle, #btn-fullscreen, #btn-main-menu { background: #262b3d; color: #c0caf5; border: 1px solid #3f4766; }
+    #btn-main-menu:hover:not(:disabled) { background: #362328; color: #f5b5ad; border-color: #8f3d36; }
     #btn-minimap.on, #btn-panel-toggle.on { background: #273752; color: #7dcfff; border-color: #4f77a8; }
     #btn-audio { background: #262b3d; color: #c0caf5; border: 1px solid #3f4766; }
     #btn-audio.on { background: #3d2430; color: #f7768e; border: 1px solid #7a3448; }
@@ -140,27 +141,223 @@
     .btn { background: #414868; border: none; border-radius: 8px; color: #fff; font-size: 18px; touch-action: none; }
     .btn:active { background: #7aa2f7; color: #1a1b26; }
     .btn-touch-e { width: 64px; height: 64px; border-radius: 50%; background: #e0af68; color: #1a1b26; font-weight: bold; font-size: 18px; border: none; font-family: monospace; }
-    #login-box { position: fixed; inset: 0; background: #1a1b26; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; z-index: 10; padding: 16px; }
-    #login-form { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-    #login-form input, #login-form button { width: 260px; padding: 9px; border-radius: 4px; border: none; font-family: monospace; }
-    #login-error { color: #f7768e; font-size: 12px; max-width: 300px; text-align: center; min-height: 16px; }
+    body.in-menu .topbar,
+    body.in-menu #hud,
+    body.in-menu #minimap-box,
+    body.in-menu .side-panel,
+    body.in-menu .controls { display: none !important; }
+    #main-menu { position: fixed; inset: 0; z-index: 30; display: flex; background: #040607; opacity: 1; transition: opacity 0.35s ease, visibility 0.35s ease; overflow: hidden; font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; }
+    #main-menu.hidden { opacity: 0; pointer-events: none; visibility: hidden; }
+    .menu-bg { position: absolute; inset: 0; background: #040607 url('./ui/main_menu_bg.webp?v=1') 10% 24% / cover no-repeat; image-rendering: auto; transform: scale(1.015); animation: menuBreath 18s ease-in-out infinite alternate; pointer-events: none; }
+    @keyframes menuBreath { 0% { transform: scale(1.01); } 100% { transform: scale(1.032); } }
+    .menu-atmosphere { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 6, 7, 0.72) 0%, rgba(4, 6, 7, 0.28) 32%, rgba(4, 6, 7, 0.06) 62%, rgba(4, 6, 7, 0.38) 100%), radial-gradient(circle at 72% 48%, rgba(160, 42, 24, 0.06), rgba(3, 5, 6, 0.56) 85%); pointer-events: none; }
+    .menu-session-pill { position: absolute; top: 18px; right: 22px; z-index: 4; display: none; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: rgba(12, 14, 18, 0.82); border: 1px solid rgba(168, 62, 50, 0.45); color: #dcd6ca; font-family: monospace; font-size: 11.5px; letter-spacing: 0.02em; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.65); }
+    .menu-session-pill.visible { display: inline-flex; }
+    .menu-session-dot { width: 7px; height: 7px; border-radius: 50%; background: #9ece6a; box-shadow: 0 0 8px #9ece6a; }
+    .menu-nav { position: absolute; left: clamp(30px, 9.8vw, 152px); top: clamp(46%, 48.2vh, 52%); z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: clamp(4px, 1.15vh, 11px); }
+    .menu-item { position: relative; background: none; border: none; padding: 2px 18px 2px 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: clamp(17px, min(2.35vw, 3.65vh), 30px); font-weight: 400; letter-spacing: 0.02em; color: #cbc7be; text-align: left; cursor: pointer; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.94); transition: color 0.16s ease, transform 0.16s ease, text-shadow 0.16s ease; outline: none; display: inline-flex; align-items: baseline; gap: 10px; }
+    .menu-item:hover, .menu-item.active, .menu-item:focus-visible { color: #e83b2c; text-shadow: 0 0 18px rgba(226, 48, 32, 0.68), 0 2px 6px rgba(0, 0, 0, 0.96); transform: translateX(7px); }
+    .menu-item-tag { font-family: monospace; font-size: clamp(9.5px, 1vw, 11.5px); color: rgba(214, 198, 178, 0.66); letter-spacing: 0.04em; text-shadow: none; font-weight: 400; }
+    .menu-item.active .menu-item-tag, .menu-item:hover .menu-item-tag { color: rgba(255, 168, 154, 0.88); }
+    .menu-footer-hints { position: absolute; right: clamp(18px, 3.8vw, 54px); bottom: clamp(14px, 3.2vh, 34px); z-index: 4; display: flex; align-items: center; gap: 18px; font-size: clamp(11px, 1.15vw, 14px); color: #cec8be; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95); pointer-events: none; }
+    .menu-hint-group { display: inline-flex; align-items: center; gap: 7px; }
+    .hint-key { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; font-family: monospace; font-size: 11px; font-weight: 700; background: rgba(12, 14, 18, 0.72); border: 1.5px solid rgba(196, 190, 178, 0.55); color: #e4dfd5; }
+    .hint-key.confirm { border-color: #79b86c; color: #9cd98f; }
+    .hint-key.back { border-color: #c95248; color: #ef867c; }
+    .menu-panel-backdrop { position: absolute; inset: 0; z-index: 6; display: none; justify-content: center; align-items: center; padding: 20px; background: rgba(4, 6, 8, 0.72); backdrop-filter: blur(4px); }
+    .menu-panel-backdrop.visible { display: flex; }
+    .menu-panel { display: none; width: min(92vw, 440px); max-height: 86dvh; overflow-y: auto; background: linear-gradient(180deg, rgba(16, 18, 22, 0.96), rgba(10, 11, 15, 0.97)); border: 1px solid rgba(176, 62, 48, 0.52); border-radius: 8px; padding: 22px 24px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.92), inset 0 1px 0 rgba(255, 255, 255, 0.05); color: #e2dcd0; flex-direction: column; gap: 14px; }
+    .menu-panel.visible { display: flex; }
+    .menu-panel-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid rgba(176, 62, 48, 0.28); padding-bottom: 10px; }
+    .menu-panel-head h3 { margin: 0; font-family: Georgia, 'Palatino Linotype', serif; font-size: 19px; letter-spacing: 0.04em; color: #e86b58; text-transform: uppercase; }
+    .menu-panel-close { background: rgba(28, 30, 38, 0.8); color: #c8c0b4; border: 1px solid rgba(150, 134, 120, 0.38); border-radius: 4px; padding: 3px 9px; font-family: monospace; font-size: 12px; cursor: pointer; }
+    .menu-panel-close:hover { background: rgba(138, 38, 32, 0.75); color: #fff; border-color: #e86b58; }
+    .menu-panel-desc { margin: 0; font-size: 12.5px; color: #bfb8ab; line-height: 1.55; }
+    #login-form { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+    #login-form input { width: 100%; padding: 10px 12px; border-radius: 5px; border: 1px solid rgba(134, 124, 116, 0.42); background: rgba(8, 10, 14, 0.92); color: #f0ebe2; font-family: monospace; font-size: 13px; outline: none; transition: border-color 0.15s ease; }
+    #login-form input:focus { border-color: #d95240; box-shadow: 0 0 0 2px rgba(217, 82, 64, 0.22); }
+    .menu-btn-primary { width: 100%; padding: 10px 14px; border-radius: 5px; border: 1px solid #d44b3a; background: linear-gradient(180deg, #b83224, #871f15); color: #f8f2ec; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13.5px; font-weight: 600; letter-spacing: 0.04em; cursor: pointer; transition: filter 0.15s ease, transform 0.1s ease; }
+    .menu-btn-primary:hover:not(:disabled) { filter: brightness(1.14); }
+    .menu-btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .menu-btn-ghost { width: 100%; padding: 9px 14px; border-radius: 5px; border: 1px solid rgba(140, 134, 126, 0.38); background: rgba(24, 26, 32, 0.78); color: #d4cec2; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; cursor: pointer; }
+    .menu-btn-ghost:hover { background: rgba(44, 46, 56, 0.88); color: #fff; }
+    #login-error { color: #ff7e75; font-family: monospace; font-size: 12px; text-align: center; min-height: 16px; margin: 0; }
+    .recent-accounts { display: flex; flex-direction: column; gap: 6px; }
+    .recent-accounts-label { font-family: monospace; font-size: 11px; color: #a79e92; text-transform: uppercase; letter-spacing: 0.06em; }
+    .recent-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .recent-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(164, 132, 108, 0.42); background: rgba(30, 26, 24, 0.82); color: #e2d4c0; font-family: monospace; font-size: 11.5px; cursor: pointer; }
+    .recent-chip:hover { border-color: #e85846; color: #fff; background: rgba(110, 32, 24, 0.55); }
+    .opt-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 11px; border-radius: 6px; background: rgba(22, 24, 30, 0.72); border: 1px solid rgba(112, 108, 106, 0.25); }
+    .opt-label { font-size: 13px; color: #e6e0d4; }
+    .opt-sub { font-size: 11px; color: #9c968d; margin-top: 2px; }
+    .opt-toggle { min-width: 82px; padding: 5px 10px; border-radius: 5px; border: 1px solid #4c5264; background: #1e212b; color: #b8bece; font-family: monospace; font-size: 11.5px; font-weight: bold; cursor: pointer; }
+    .opt-toggle.on { background: #4a1e1c; border-color: #d95240; color: #ffd4cc; }
+    .keybind-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 12px; color: #cbc4b8; padding: 8px 10px; border-radius: 6px; background: rgba(18, 20, 26, 0.65); border: 1px solid rgba(112, 108, 106, 0.22); }
+    .keybind-grid code { font-family: monospace; color: #f0b284; background: rgba(40, 34, 32, 0.9); padding: 1px 6px; border-radius: 4px; font-size: 11px; }
+    .credits-block { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: #d6cfc2; line-height: 1.5; }
+    .credits-section { padding: 9px 12px; border-radius: 6px; background: rgba(20, 22, 28, 0.72); border-left: 3px solid #b83224; }
+    .credits-section strong { color: #f0d7c0; display: block; margin-bottom: 3px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; font-family: monospace; }
+    @media (max-width: 680px) {
+      .menu-bg { background-position: 18% 20%; }
+      .menu-nav { left: 24px; top: 44%; }
+      .menu-footer-hints { display: none; }
+    }
     #save-msg { color: #9ece6a; font-size: 12px; }
     #spotted-stat { color: #f7768e; font-size: 12px; white-space: nowrap; }
   </style>
 </head>
-<body>
-  <div id="login-box">
-    <h3>Escape Nusakambangan — Vector Valley (Bab 3–5)</h3>
-    <p class="muted" style="max-width:360px;text-align:center;margin:0;">
-      Mulai dari <strong>Area 0 (Blok Isolasi Penjara)</strong>: bobol sel, hindari senter Sipir, lalu kabur melewati Hutan &amp; Rawa menuju Perahu di Pesisir sambil menghindari kawanan <strong>Kawuk</strong>.<br />
-      Gunakan akun uji khusus praktikum (misalnya <strong>uji-sprint03</strong>).
-    </p>
-    <form id="login-form">
-      <input id="uname" placeholder="Nama pengguna uji (cth: uji-sprint03)" autocomplete="username" required />
-      <input id="upass" type="password" placeholder="Kata sandi akun uji" autocomplete="current-password" required />
-      <button id="btn-go" type="submit" style="background:#7aa2f7;color:#1a1b26;font-weight:bold;cursor:pointer;">Login dan Mulai Pelarian</button>
-    </form>
-    <p id="login-error"></p>
+<body class="in-menu">
+  <div id="main-menu" role="region" aria-label="Menu Utama Escape Nusakambangan">
+    <div class="menu-bg" aria-hidden="true"></div>
+    <div class="menu-atmosphere" aria-hidden="true"></div>
+
+    <div id="menu-session-pill" class="menu-session-pill" aria-live="polite">
+      <span class="menu-session-dot"></span>
+      <span id="menu-session-text">Sesi aktif</span>
+    </div>
+
+    <nav class="menu-nav" aria-label="Navigasi Utama">
+      <button type="button" class="menu-item active" data-menu-action="continue">
+        <span>Continue</span><span id="menu-continue-tag" class="menu-item-tag"></span>
+      </button>
+      <button type="button" class="menu-item" data-menu-action="new_game">
+        <span>New Game</span><span class="menu-item-tag"></span>
+      </button>
+      <button type="button" class="menu-item" data-menu-action="load_game">
+        <span>Load Game</span><span class="menu-item-tag"></span>
+      </button>
+      <button type="button" class="menu-item" data-menu-action="options">
+        <span>Options</span>
+      </button>
+      <button type="button" class="menu-item" data-menu-action="credits">
+        <span>Credits</span>
+      </button>
+      <button type="button" class="menu-item" data-menu-action="exit">
+        <span>Exit</span>
+      </button>
+    </nav>
+
+    <div class="menu-footer-hints" aria-hidden="true">
+      <span class="menu-hint-group"><span class="hint-key">↑↓</span> Navigate</span>
+      <span class="menu-hint-group"><span class="hint-key confirm">↵</span> Confirm</span>
+      <span class="menu-hint-group"><span class="hint-key back">Esc</span> Back</span>
+    </div>
+
+    <div id="menu-panel-backdrop" class="menu-panel-backdrop">
+      <div id="login-box" class="menu-panel" role="dialog" aria-modal="true" aria-labelledby="login-panel-title">
+        <div class="menu-panel-head">
+          <h3 id="login-panel-title">Lanjutkan Pelarian</h3>
+          <button type="button" class="menu-panel-close" data-panel-close title="Kembali (Esc)">✕</button>
+        </div>
+        <p id="login-panel-desc" class="menu-panel-desc">
+          Masuk dengan akun uji SQLite untuk memuat progres terakhir dari <code>game.db</code> (misalnya <strong>uji-sprint03</strong>).
+        </p>
+        <div id="recent-accounts-wrap" class="recent-accounts">
+          <span class="recent-accounts-label">Akun Uji Tersimpan / Cepat</span>
+          <div id="recent-chips" class="recent-chips"></div>
+        </div>
+        <form id="login-form">
+          <input id="uname" placeholder="Nama pengguna uji (cth: uji-sprint03)" autocomplete="username" required />
+          <input id="upass" type="password" placeholder="Kata sandi akun uji" autocomplete="current-password" required />
+          <button id="btn-go" class="menu-btn-primary" type="submit">Masuk &amp; Lanjutkan Pelarian</button>
+        </form>
+        <p id="login-error"></p>
+      </div>
+
+      <div id="menu-panel-newconfirm" class="menu-panel" role="dialog" aria-modal="true" aria-label="Konfirmasi Permainan Baru">
+        <div class="menu-panel-head">
+          <h3>Mulai Permainan Baru?</h3>
+          <button type="button" class="menu-panel-close" data-panel-close title="Kembali (Esc)">✕</button>
+        </div>
+        <p class="menu-panel-desc">
+          Anda sedang masuk sebagai <strong id="newconfirm-user">tahanan</strong>. Memulai permainan baru akan mereset progres akun ini di <code>game.db</code> kembali ke awal <strong>Area 0A — Sel 01</strong>.
+        </p>
+        <div class="btn-row" style="flex-direction:column;gap:8px;">
+          <button id="btn-newgame-confirm" class="menu-btn-primary" type="button">Mulai dari Awal (Sel 01)</button>
+          <button class="menu-btn-ghost" type="button" data-panel-close>Batal</button>
+        </div>
+      </div>
+
+      <div id="menu-panel-options" class="menu-panel" role="dialog" aria-modal="true" aria-label="Pengaturan Permainan">
+        <div class="menu-panel-head">
+          <h3>Options</h3>
+          <button type="button" class="menu-panel-close" data-panel-close title="Kembali (Esc)">✕</button>
+        </div>
+        <div class="opt-row">
+          <div>
+            <div class="opt-label">Audio Horor &amp; Efek Suara</div>
+            <div class="opt-sub">Ambient penjara, petir, geraman Kawuk &amp; detak jantung</div>
+          </div>
+          <button id="opt-audio-btn" class="opt-toggle on" type="button">AKTIF</button>
+        </div>
+        <div class="opt-row">
+          <div>
+            <div class="opt-label">Minimap Fog-of-War</div>
+            <div class="opt-sub">Tampilkan denah penjelajahan otomatis saat mulai</div>
+          </div>
+          <button id="opt-minimap-btn" class="opt-toggle on" type="button">AKTIF</button>
+        </div>
+        <div class="opt-row">
+          <div>
+            <div class="opt-label">Layar Penuh (Fullscreen)</div>
+            <div class="opt-sub">Perluas tampilan game memenuhi seluruh monitor</div>
+          </div>
+          <button id="opt-fullscreen-btn" class="opt-toggle" type="button">MATI</button>
+        </div>
+        <div class="keybind-grid">
+          <code>WASD / ↑↓←→</code><span>Gerak tahanan</span>
+          <code>E</code><span>Interaksi NPC, pintu, objek &amp; lanjut dialog</span>
+          <code>M</code><span>Buka / tutup Minimap Fog-of-War</span>
+          <code>Tab</code><span>Lipat / buka panel objektif samping</span>
+          <code>Esc</code><span>Tutup dialog atau kembali ke menu</span>
+        </div>
+        <button class="menu-btn-ghost" type="button" data-panel-close>Kembali ke Menu Utama</button>
+      </div>
+
+      <div id="menu-panel-credits" class="menu-panel" role="dialog" aria-modal="true" aria-label="Credits">
+        <div class="menu-panel-head">
+          <h3>Credits</h3>
+          <button type="button" class="menu-panel-close" data-panel-close title="Kembali (Esc)">✕</button>
+        </div>
+        <div class="credits-block">
+          <div class="credits-section">
+            <strong>Escape Nusakambangan — Vector Valley</strong>
+            Proyek Tugas Besar Praktikum Aljabar Linear (<code>25TI2103</code>)<br />
+            D4 Teknik Informatika · Jurusan Teknik Komputer &amp; Informatika<br />
+            Politeknik Negeri Bandung (JTK POLBAN)
+          </div>
+          <div class="credits-section">
+            <strong>Tim Pengembang (Kelas 2B-D4)</strong>
+            • Arya Nata Adidjaya (<code>251524039</code>)<br />
+            • Fatur Hanafi (<code>251524043</code>)
+          </div>
+          <div class="credits-section">
+            <strong>Kerangka Starter &amp; Modul Praktikum</strong>
+            Muhammad Rizqi Sholahuddin · Referensi: <em>Elementary Linear Algebra</em> (Howard Anton, Bab 3–5)
+          </div>
+          <div class="credits-section">
+            <strong>Teknologi</strong>
+            Rust + WebAssembly (WASM) · Axum + SQLite (Argon2id) · Aseprite · Procedural Web Audio API
+          </div>
+        </div>
+        <button class="menu-btn-ghost" type="button" data-panel-close>Kembali ke Menu Utama</button>
+      </div>
+
+      <div id="menu-panel-exit" class="menu-panel" role="dialog" aria-modal="true" aria-label="Keluar Permainan">
+        <div class="menu-panel-head">
+          <h3>Keluar dari Permainan</h3>
+          <button type="button" class="menu-panel-close" data-panel-close title="Kembali (Esc)">✕</button>
+        </div>
+        <p id="exit-panel-desc" class="menu-panel-desc">
+          Apakah Anda yakin ingin mengakhiri sesi permainan di Pulau Nusakambangan?
+        </p>
+        <div id="exit-actions" class="btn-row" style="flex-direction:column;gap:8px;">
+          <button id="btn-exit-save-quit" class="menu-btn-primary" type="button" style="display:none;">💾 Simpan ke SQLite &amp; Akhiri Sesi</button>
+          <button id="btn-exit-quit" class="menu-btn-primary" type="button">Akhiri Sesi Permainan</button>
+          <button class="menu-btn-ghost" type="button" data-panel-close>Batal</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="gameover-overlay" class="modal-overlay" role="dialog" aria-modal="true" aria-label="Game Over">
@@ -254,6 +451,7 @@
       </select>
       <button id="btn-save" class="action-btn" disabled>💾 Simpan</button>
       <button id="btn-reset" class="action-btn" title="Reset Progres Akun ke Awal" disabled>🔄 Reset</button>
+      <button id="btn-main-menu" class="action-btn" type="button" title="Kembali ke Menu Utama" disabled>🏠 Menu</button>
       <button id="btn-fullscreen" class="action-btn" type="button" title="Mode Layar Penuh (Fullscreen)">⛶</button>
     </div>
   </div>
@@ -539,6 +737,7 @@
 
     let engine = null;
     let animId = null;
+    let activeUsername = '';
     let mask = 0;
     let spottedCount = 0;
     let wasSpotted = false;
@@ -574,9 +773,11 @@
       }, 3000);
     }
 
-    function handleUnauthorized() {
+    function endLocalSession() {
       if (animId) cancelAnimationFrame(animId);
+      animId = null;
       engine = null;
+      activeUsername = '';
       mask = 0;
       spottedCount = 0;
       wasSpotted = false;
@@ -598,11 +799,16 @@
       levelSelect.disabled = true;
       saveBtn.disabled = true;
       resetBtn.disabled = true;
+      mainMenuBtn.disabled = true;
       minimapBtn.disabled = true;
       panelToggleBtn.disabled = true;
-      loginBox.style.display = '';
       statusEl.textContent = 'Belum login';
       saveMsgEl.textContent = '';
+    }
+
+    function handleUnauthorized() {
+      endLocalSession();
+      MainMenuUI.show('login', 'continue');
       loginErr.textContent = 'Sesi berakhir. Silakan login kembali.';
       upassInput.focus();
     }
@@ -1061,6 +1267,10 @@
     }
 
     window.addEventListener('keydown', (e) => {
+      if (MainMenuUI.isOpen()) {
+        if (MainMenuUI.handleKeydown(e)) return;
+        return;
+      }
       if (!engine || isTypingElement(e.target)) return;
       if (resetOverlay.classList.contains('visible')) {
         if (e.code === 'Escape') {
@@ -1222,11 +1432,334 @@
     const minimapCanvas = document.getElementById('minimap-canvas');
     const minimapBtn = document.getElementById('btn-minimap');
     const panelToggleBtn = document.getElementById('btn-panel-toggle');
+    const mainMenuBtn = document.getElementById('btn-main-menu');
     const fullscreenBtn = document.getElementById('btn-fullscreen');
     const resetBtn = document.getElementById('btn-reset');
     const resetOverlay = document.getElementById('reset-overlay');
     const resetConfirmBtn = document.getElementById('btn-reset-confirm');
     const resetCancelBtn = document.getElementById('btn-reset-cancel');
+
+    const mainMenuEl = document.getElementById('main-menu');
+    const menuItems = Array.from(document.querySelectorAll('.menu-item'));
+    const menuSessionPill = document.getElementById('menu-session-pill');
+    const menuSessionText = document.getElementById('menu-session-text');
+    const menuContinueTag = document.getElementById('menu-continue-tag');
+    const menuPanelBackdrop = document.getElementById('menu-panel-backdrop');
+    const loginPanelTitle = document.getElementById('login-panel-title');
+    const loginPanelDesc = document.getElementById('login-panel-desc');
+    const recentChipsEl = document.getElementById('recent-chips');
+    const menuPanelNewConfirm = document.getElementById('menu-panel-newconfirm');
+    const newConfirmUserEl = document.getElementById('newconfirm-user');
+    const newGameConfirmBtn = document.getElementById('btn-newgame-confirm');
+    const menuPanelOptions = document.getElementById('menu-panel-options');
+    const optAudioBtn = document.getElementById('opt-audio-btn');
+    const optMinimapBtn = document.getElementById('opt-minimap-btn');
+    const optFullscreenBtn = document.getElementById('opt-fullscreen-btn');
+    const menuPanelCredits = document.getElementById('menu-panel-credits');
+    const menuPanelExit = document.getElementById('menu-panel-exit');
+    const exitPanelDesc = document.getElementById('exit-panel-desc');
+    const exitSaveQuitBtn = document.getElementById('btn-exit-save-quit');
+    const exitQuitBtn = document.getElementById('btn-exit-quit');
+
+    const PREFS_KEY = 'escape_nusakambangan_prefs_v1';
+    const RECENT_ACCOUNTS_KEY = 'escape_nusakambangan_recent_accounts';
+
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(PREFS_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return {
+          audio: parsed.audio !== false,
+          minimap: parsed.minimap !== false,
+        };
+      } catch {
+        return { audio: true, minimap: true };
+      }
+    }
+    const userPrefs = loadPrefs();
+    function savePrefs() {
+      try {
+        localStorage.setItem(PREFS_KEY, JSON.stringify(userPrefs));
+      } catch {}
+    }
+
+    function loadRecentAccounts() {
+      try {
+        const raw = localStorage.getItem(RECENT_ACCOUNTS_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(list)) {
+          return list.filter((x) => typeof x === 'string' && x.trim()).slice(0, 5);
+        }
+      } catch {}
+      return [];
+    }
+    function recordRecentAccount(username) {
+      const clean = (username || '').trim();
+      if (!clean) return;
+      const next = [clean, ...loadRecentAccounts().filter((u) => u !== clean)].slice(0, 5);
+      try {
+        localStorage.setItem(RECENT_ACCOUNTS_KEY, JSON.stringify(next));
+      } catch {}
+    }
+
+    const MainMenuUI = (() => {
+      let selectedIdx = 0;
+      let activePanel = null;
+      let pendingLoginMode = 'continue';
+
+      const panels = {
+        login: loginBox,
+        newconfirm: menuPanelNewConfirm,
+        options: menuPanelOptions,
+        credits: menuPanelCredits,
+        exit: menuPanelExit,
+      };
+
+      function syncSessionChrome() {
+        const hasSession = Boolean(engine && activeUsername);
+        menuSessionPill.classList.toggle('visible', hasSession);
+        if (hasSession) {
+          menuSessionText.textContent = `Sesi aktif: ${activeUsername}`;
+          menuContinueTag.textContent = '· lanjutkan';
+        } else {
+          const recents = loadRecentAccounts();
+          menuContinueTag.textContent = recents.length > 0 ? `· ${recents[0]}` : '';
+        }
+      }
+
+      function syncOptionsUI() {
+        optAudioBtn.textContent = userPrefs.audio ? 'AKTIF' : 'MATI';
+        optAudioBtn.classList.toggle('on', userPrefs.audio);
+        optMinimapBtn.textContent = userPrefs.minimap ? 'AKTIF' : 'MATI';
+        optMinimapBtn.classList.toggle('on', userPrefs.minimap);
+        const isFs = Boolean(document.fullscreenElement);
+        optFullscreenBtn.textContent = isFs ? 'AKTIF' : 'MATI';
+        optFullscreenBtn.classList.toggle('on', isFs);
+      }
+
+      function renderRecentChips() {
+        const recents = loadRecentAccounts();
+        const suggestions = recents.length > 0 ? recents : ['uji-sprint03'];
+        recentChipsEl.innerHTML = '';
+        for (const acc of suggestions) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'recent-chip';
+          chip.textContent = acc;
+          chip.addEventListener('click', () => {
+            unameInput.value = acc;
+            upassInput.focus();
+          });
+          recentChipsEl.appendChild(chip);
+        }
+      }
+
+      function configureLoginPanel(mode) {
+        pendingLoginMode = mode || 'continue';
+        loginErr.textContent = '';
+        renderRecentChips();
+        const recents = loadRecentAccounts();
+        if (pendingLoginMode === 'continue') {
+          loginPanelTitle.textContent = 'Lanjutkan Pelarian';
+          loginPanelDesc.innerHTML =
+            'Masuk dengan akun uji SQLite untuk memuat posisi &amp; progres terakhir dari <code>game.db</code> (misalnya <strong>uji-sprint03</strong>).';
+          loginBtn.textContent = 'Masuk & Lanjutkan Pelarian';
+          if (!unameInput.value && recents.length > 0) unameInput.value = recents[0];
+        } else if (pendingLoginMode === 'new_game') {
+          loginPanelTitle.textContent = 'Permainan Baru';
+          loginPanelDesc.innerHTML =
+            'Masuk dengan akun uji SQLite (baru atau lama). Progres akun akan dimulai bersih dari awal <strong>Area 0A — Sel 01</strong>.';
+          loginBtn.textContent = 'Mulai Pelarian Baru (Sel 01)';
+        } else {
+          loginPanelTitle.textContent = 'Load Game — Akun SQLite';
+          loginPanelDesc.innerHTML =
+            'Pilih akun uji tersimpan atau masukkan nama pengguna &amp; kata sandi lain untuk memuat progres dari <code>game.db</code>.';
+          loginBtn.textContent = 'Muat Progres Akun';
+        }
+      }
+
+      function configureExitPanel() {
+        const hasSession = Boolean(engine);
+        exitSaveQuitBtn.style.display = hasSession ? '' : 'none';
+        exitQuitBtn.style.display = '';
+        exitQuitBtn.textContent = hasSession ? 'Akhiri Sesi Tanpa Menyimpan' : 'Akhiri & Tutup Permainan';
+        exitPanelDesc.textContent = hasSession
+          ? `Anda sedang bermain sebagai "${activeUsername}". Simpan progres ke SQLite sebelum mengakhiri sesi?`
+          : 'Apakah Anda yakin ingin keluar dari layar utama Escape Nusakambangan?';
+      }
+
+      function setActiveIndex(idx) {
+        selectedIdx = (idx + menuItems.length) % menuItems.length;
+        menuItems.forEach((btn, i) => {
+          btn.classList.toggle('active', i === selectedIdx);
+        });
+      }
+
+      function openPanel(name, loginMode = 'continue') {
+        Object.values(panels).forEach((p) => p.classList.remove('visible'));
+        activePanel = name;
+        if (!name || !panels[name]) {
+          menuPanelBackdrop.classList.remove('visible');
+          activePanel = null;
+          return;
+        }
+        if (name === 'login') configureLoginPanel(loginMode);
+        else if (name === 'newconfirm') newConfirmUserEl.textContent = activeUsername || 'akun aktif';
+        else if (name === 'options') syncOptionsUI();
+        else if (name === 'exit') configureExitPanel();
+
+        panels[name].classList.add('visible');
+        menuPanelBackdrop.classList.add('visible');
+        if (name === 'login') {
+          setTimeout(() => {
+            if (unameInput.value.trim()) upassInput.focus();
+            else unameInput.focus();
+          }, 30);
+        }
+      }
+
+      function closePanel() {
+        openPanel(null);
+      }
+
+      function show(panelName = null, loginMode = 'continue') {
+        mask = 0;
+        document.body.classList.add('in-menu');
+        mainMenuEl.classList.remove('hidden');
+        syncSessionChrome();
+        syncOptionsUI();
+        setActiveIndex(selectedIdx);
+        if (panelName) openPanel(panelName, loginMode);
+        else closePanel();
+      }
+
+      function hide() {
+        closePanel();
+        mainMenuEl.classList.add('hidden');
+        document.body.classList.remove('in-menu');
+        syncViewportSize();
+        if (userPrefs.audio) HorrorAudio.enableIfDefault();
+        else HorrorAudio.mute();
+      }
+
+      function triggerAction(action) {
+        if (action === 'continue') {
+          if (engine) {
+            hide();
+          } else {
+            openPanel('login', 'continue');
+          }
+        } else if (action === 'new_game') {
+          if (engine) {
+            openPanel('newconfirm');
+          } else {
+            openPanel('login', 'new_game');
+          }
+        } else if (action === 'load_game') {
+          openPanel('login', 'load_game');
+        } else if (action === 'options') {
+          openPanel('options');
+        } else if (action === 'credits') {
+          openPanel('credits');
+        } else if (action === 'exit') {
+          openPanel('exit');
+        }
+      }
+
+      function handleKeydown(e) {
+        if (activePanel) {
+          if (e.code === 'Escape') {
+            e.preventDefault();
+            closePanel();
+            return true;
+          }
+          return false;
+        }
+        if (isTypingElement(e.target)) return false;
+        if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+          e.preventDefault();
+          setActiveIndex(selectedIdx - 1);
+          return true;
+        }
+        if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+          e.preventDefault();
+          setActiveIndex(selectedIdx + 1);
+          return true;
+        }
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          const btn = menuItems[selectedIdx];
+          if (btn) triggerAction(btn.dataset.menuAction);
+          return true;
+        }
+        if (e.code === 'Escape' && engine) {
+          e.preventDefault();
+          hide();
+          return true;
+        }
+        return false;
+      }
+
+      menuItems.forEach((btn, idx) => {
+        btn.addEventListener('mouseenter', () => setActiveIndex(idx));
+        btn.addEventListener('focus', () => setActiveIndex(idx));
+        btn.addEventListener('click', () => {
+          setActiveIndex(idx);
+          triggerAction(btn.dataset.menuAction);
+        });
+      });
+
+      document.querySelectorAll('[data-panel-close]').forEach((btn) => {
+        btn.addEventListener('click', () => closePanel());
+      });
+      menuPanelBackdrop.addEventListener('click', (e) => {
+        if (e.target === menuPanelBackdrop) closePanel();
+      });
+
+      optAudioBtn.addEventListener('click', () => {
+        userPrefs.audio = !userPrefs.audio;
+        savePrefs();
+        syncOptionsUI();
+        if (engine) {
+          if (userPrefs.audio) HorrorAudio.enableIfDefault();
+          else HorrorAudio.mute();
+        }
+      });
+      optMinimapBtn.addEventListener('click', () => {
+        userPrefs.minimap = !userPrefs.minimap;
+        savePrefs();
+        syncOptionsUI();
+        if (engine) MinimapUI.setOpen(userPrefs.minimap);
+      });
+      optFullscreenBtn.addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      });
+      document.addEventListener('fullscreenchange', () => syncOptionsUI());
+
+      syncSessionChrome();
+      syncOptionsUI();
+
+      return {
+        isOpen() { return !mainMenuEl.classList.contains('hidden'); },
+        getPendingLoginMode() { return pendingLoginMode; },
+        show,
+        hide,
+        openPanel,
+        closePanel,
+        syncSessionChrome,
+        syncOptionsUI,
+        handleKeydown,
+      };
+    })();
+
+    mainMenuBtn.addEventListener('click', () => {
+      if (!engine) return;
+      MainMenuUI.show();
+    });
 
     function syncViewportSize() {
       if (!engine) return;
@@ -1670,12 +2203,18 @@
         toggle() { setEnabled(!enabled); },
         enableIfDefault() { if (!enabled) setEnabled(true); },
         mute() { if (enabled) setEnabled(false); },
+        isEnabled() { return enabled; },
         playEvents,
         updateAtmosphere,
       };
     })();
 
-    audioBtn.addEventListener('click', () => HorrorAudio.toggle());
+    audioBtn.addEventListener('click', () => {
+      HorrorAudio.toggle();
+      userPrefs.audio = HorrorAudio.isEnabled();
+      savePrefs();
+      MainMenuUI.syncOptionsUI();
+    });
     respawnBtn.addEventListener('click', () => {
       if (!engine) return;
       engine.respawn_level();
@@ -1690,25 +2229,148 @@
       saveBtn.click();
     });
 
+    function openPrologDialogue() {
+      DialogueUI.open(
+        'Prolog — Kompleks Penjara Nusakambangan',
+        'Area 0A: Malam Badai di Sel 01',
+        [
+          'Anda dijebak atas tuduhan yang tak pernah Anda lakukan dan dibuang ke Blok Sel Tua Pulau Nusakambangan.',
+          'Petir barusan melemahkan listrik blok penjara. Terdengar bisikan mendesak dari tahanan di jeruji bawah Sel 01... Dekati jeruji bawah dan tekan E! (Tekan M untuk Minimap, Tab untuk lipat panel).',
+        ],
+      );
+    }
+
+    async function performAccountReset(openProlog = false) {
+      if (!engine) return false;
+      const resp = await fetch('/api/reset', { method: 'POST' });
+      if (resp.status === 401) {
+        handleUnauthorized();
+        return false;
+      }
+      if (!resp.ok) {
+        showTransientSaveMsg('Gagal mereset progres di server.', true);
+        return false;
+      }
+      const fresh = await resp.json();
+      engine.reset_all();
+      syncViewportSize();
+      spottedCount = 0;
+      wasSpotted = false;
+      spottedStatEl.textContent = '👁 0';
+      currentCatches = Array.isArray(fresh.catches) && fresh.catches.length > 0
+        ? fresh.catches
+        : [SLIME_FALLBACK.slime_tunas, SLIME_FALLBACK.slime_bara];
+      currentBattleLogs = [];
+      lastVectorKey = null;
+      lastMapId = null;
+      lastBridgeOpen = null;
+      lastNearby = null;
+      signBox.classList.remove('visible');
+      gameoverOverlay.classList.remove('visible');
+      escapeOverlay.classList.remove('visible');
+      resetOverlay.classList.remove('visible');
+      renderBattleSnapshotUI(null);
+      renderWeatherUI(fresh.current_weather || 'Cerah');
+      renderSlimeCollectionUI();
+      renderBattleLogsUI();
+      setFeedback('Pungut minimal 2 item vektor di tepi barat untuk menguji basis jembatan.');
+      showTransientSaveMsg('Progres berhasil direset ke awal Sel 01.');
+      if (openProlog) openPrologDialogue();
+      return true;
+    }
+
+    resetConfirmBtn.addEventListener('click', async () => {
+      if (!engine || resetConfirmBtn.disabled) return;
+      resetConfirmBtn.disabled = true;
+      try {
+        await performAccountReset(true);
+      } catch (err) {
+        console.error(err);
+        showTransientSaveMsg('Gagal terhubung ke server saat reset.', true);
+      } finally {
+        resetConfirmBtn.disabled = false;
+      }
+    });
+
+    newGameConfirmBtn.addEventListener('click', async () => {
+      if (!engine || newGameConfirmBtn.disabled) return;
+      newGameConfirmBtn.disabled = true;
+      try {
+        const ok = await performAccountReset(false);
+        if (ok) {
+          MainMenuUI.hide();
+          openPrologDialogue();
+        }
+      } catch (err) {
+        console.error(err);
+        showTransientSaveMsg('Gagal mereset progres untuk Permainan Baru.', true);
+      } finally {
+        newGameConfirmBtn.disabled = false;
+      }
+    });
+
+    function finishExitFlow() {
+      endLocalSession();
+      MainMenuUI.syncSessionChrome();
+      exitSaveQuitBtn.style.display = 'none';
+      exitQuitBtn.style.display = 'none';
+      exitPanelDesc.textContent =
+        'Sesi permainan telah diakhiri dengan aman. Anda dapat menutup tab peramban ini atau klik Batal untuk kembali ke Menu Utama.';
+      try { window.close(); } catch {}
+    }
+
+    exitSaveQuitBtn.addEventListener('click', async () => {
+      exitSaveQuitBtn.disabled = true;
+      try {
+        await saveProgressToServer();
+      } finally {
+        exitSaveQuitBtn.disabled = false;
+        finishExitFlow();
+      }
+    });
+    exitQuitBtn.addEventListener('click', () => finishExitFlow());
+
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (loginBtn.disabled) return;
       loginBtn.disabled = true;
       loginErr.textContent = '';
 
+      const submittedUser = unameInput.value.trim();
+      const loginMode = MainMenuUI.getPendingLoginMode();
+
       try {
         const resp = await fetch('/api/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            username: unameInput.value.trim(),
+            username: submittedUser,
             password: upassInput.value,
           }),
         });
-        const data = await resp.json();
+        let data = await resp.json();
         if (!resp.ok) {
           loginErr.textContent = data.error || 'Login gagal.';
           return;
+        }
+
+        if (loginMode === 'new_game') {
+          const resetResp = await fetch('/api/reset', { method: 'POST' });
+          if (resetResp.ok) {
+            const fresh = await resetResp.json();
+            data = {
+              ...data,
+              pos_x: fresh.pos_x ?? 48,
+              pos_y: fresh.pos_y ?? 48,
+              map_id: fresh.map_id || 'prison_block',
+              spotted_count: 0,
+              bridge_open: false,
+              vector_ids: [],
+              current_weather: fresh.current_weather || 'Cerah',
+              catches: fresh.catches,
+              battle_logs: [],
+            };
+          }
         }
 
         let wasmMod;
@@ -1723,6 +2385,12 @@
         const wasm = await wasmMod.default({
           module_or_path: new URL('./pkg/game_wasm_bg.wasm?v=escape-nusakambangan-4', import.meta.url),
         });
+
+        if (animId) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+
         const initialMap = data.map_id || 'prison_block';
         const initialBridge = Boolean(data.bridge_open);
         const initialVectors = Array.isArray(data.vector_ids) ? data.vector_ids : [];
@@ -1745,6 +2413,8 @@
         );
 
         const userId = data.user_id;
+        activeUsername = submittedUser;
+        recordRecentAccount(submittedUser);
         spottedCount = data.spotted_count ?? 0;
         wasSpotted = true;
         spottedStatEl.textContent = `👁 ${spottedCount}`;
@@ -1767,80 +2437,33 @@
           setFeedback('Pungut minimal 2 item vektor di tepi barat untuk menguji basis jembatan.');
         }
 
-        loginBox.style.display = 'none';
         gameoverOverlay.classList.remove('visible');
         escapeOverlay.classList.remove('visible');
         resetOverlay.classList.remove('visible');
         DialogueUI.close();
         saveBtn.disabled = false;
         resetBtn.disabled = false;
+        mainMenuBtn.disabled = false;
         minimapBtn.disabled = false;
         panelToggleBtn.disabled = false;
         levelSelect.disabled = false;
-        syncViewportSize();
-        MinimapUI.setOpen(true);
-        HorrorAudio.enableIfDefault();
+        MainMenuUI.syncSessionChrome();
+        MainMenuUI.hide();
+        MinimapUI.setOpen(userPrefs.minimap);
         if (initialMap === 'prison_block') {
-          DialogueUI.open(
-            'Prolog — Kompleks Penjara Nusakambangan',
-            'Area 0A: Malam Badai di Sel 01',
-            [
-              'Anda dijebak atas tuduhan yang tak pernah Anda lakukan dan dibuang ke Blok Sel Tua Pulau Nusakambangan.',
-              'Petir barusan melemahkan listrik blok penjara. Terdengar bisikan mendesak dari tahanan di jeruji bawah Sel 01... Dekati jeruji bawah dan tekan E! (Tekan M untuk Minimap, Tab untuk lipat panel).',
-            ],
-          );
+          openPrologDialogue();
         }
-
-        resetConfirmBtn.onclick = async () => {
-          if (!engine) return;
-          resetConfirmBtn.disabled = true;
-          try {
-            const resp = await fetch('/api/reset', { method: 'POST' });
-            if (resp.status === 401) {
-              handleUnauthorized();
-              return;
-            }
-            if (!resp.ok) {
-              showTransientSaveMsg('Gagal mereset progres di server.', true);
-              return;
-            }
-            const fresh = await resp.json();
-            engine.reset_all();
-            syncViewportSize();
-            spottedCount = 0;
-            wasSpotted = false;
-            spottedStatEl.textContent = '👁 0';
-            currentCatches = Array.isArray(fresh.catches) && fresh.catches.length > 0
-              ? fresh.catches
-              : [SLIME_FALLBACK.slime_tunas, SLIME_FALLBACK.slime_bara];
-            currentBattleLogs = [];
-            lastVectorKey = null;
-            lastMapId = null;
-            lastBridgeOpen = null;
-            lastNearby = null;
-            signBox.classList.remove('visible');
-            gameoverOverlay.classList.remove('visible');
-            escapeOverlay.classList.remove('visible');
-            resetOverlay.classList.remove('visible');
-            renderBattleSnapshotUI(null);
-            renderWeatherUI(fresh.current_weather || 'Cerah');
-            renderSlimeCollectionUI();
-            renderBattleLogsUI();
-            setFeedback('Pungut minimal 2 item vektor di tepi barat untuk menguji basis jembatan.');
-            showTransientSaveMsg('Progres berhasil direset ke awal Sel 01.');
-          } catch (err) {
-            console.error(err);
-            showTransientSaveMsg('Gagal terhubung ke server saat reset.', true);
-          } finally {
-            resetConfirmBtn.disabled = false;
-          }
-        };
 
         const ctx = gbaCanvas.getContext('2d');
         let lastPrisonStateStr = null;
         let minimapTick = 0;
 
         function loop() {
+          if (!engine) return;
+          if (MainMenuUI.isOpen()) {
+            animId = requestAnimationFrame(loop);
+            return;
+          }
           try {
             engine.set_input(mask);
             engine.update();
@@ -2049,7 +2672,7 @@
         animId = requestAnimationFrame(loop);
       } catch (err) {
         loginErr.textContent = `Terjadi kesalahan: ${err.message}`;
-        if (loginBox.style.display === 'none') {
+        if (!MainMenuUI.isOpen()) {
           hudEl.style.color = '#f7768e';
           hudEl.textContent = `Gagal memuat permainan: ${err.message}`;
         }
@@ -2059,8 +2682,8 @@
       }
     });
 
-    saveBtn.addEventListener('click', async () => {
-      if (!engine || saveBtn.disabled) return;
+    async function saveProgressToServer() {
+      if (!engine || saveBtn.disabled) return false;
       saveBtn.disabled = true;
       saveMsgEl.textContent = 'Menyimpan...';
       try {
@@ -2101,20 +2724,26 @@
         });
         if (resp.status === 401) {
           handleUnauthorized();
-          return;
+          return false;
         }
         if (!resp.ok) {
           const data = await resp.json().catch(() => ({}));
           showTransientSaveMsg(data.error || 'Gagal menyimpan progres.', true);
-          return;
+          return false;
         }
         showTransientSaveMsg('Progres, cuaca, slime & riwayat tersimpan di game.db.');
+        return true;
       } catch (err) {
         showTransientSaveMsg('Gagal terhubung ke server.', true);
         console.error(err);
+        return false;
       } finally {
         saveBtn.disabled = !engine;
       }
+    }
+
+    saveBtn.addEventListener('click', () => {
+      saveProgressToServer();
     });
   </script>
 </body>
