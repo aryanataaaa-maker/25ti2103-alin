@@ -188,9 +188,32 @@
     .recent-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .recent-chip { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(164, 132, 108, 0.42); background: rgba(30, 26, 24, 0.82); color: #e2d4c0; font-family: monospace; font-size: 11.5px; cursor: pointer; }
     .recent-chip:hover { border-color: #e85846; color: #fff; background: rgba(110, 32, 24, 0.55); }
-    .credits-block { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; color: #d6cfc2; line-height: 1.5; }
-    .credits-section { padding: 9px 12px; border-radius: 6px; background: rgba(20, 22, 28, 0.72); border-left: 3px solid #b83224; }
-    .credits-section strong { color: #f0d7c0; display: block; margin-bottom: 3px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; font-family: monospace; }
+    /* Minimal Full-Screen Credits Screen */
+    #credits-screen { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; justify-content: space-between; background: #040607; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.28s ease, visibility 0.28s ease; overflow: hidden; font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; color: #dcd7ce; }
+    #credits-screen.visible { opacity: 1; visibility: visible; pointer-events: auto; }
+    .credits-list { display: flex; flex-direction: column; gap: clamp(20px, 3.6vh, 36px); max-width: 460px; margin-top: clamp(10px, 2.2vh, 24px); }
+    .credits-entry { display: flex; flex-direction: column; gap: 5px; }
+    .credits-role { font-size: clamp(10.5px, 1vw, 12.5px); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #a7382a; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92); }
+    .credits-name { font-size: clamp(16px, 1.75vw, 22px); font-weight: 400; color: #ece6dc; letter-spacing: 0.015em; line-height: 1.38; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95); }
+    .credits-sub { font-size: clamp(12.5px, 1.15vw, 14.5px); color: #a7a198; line-height: 1.45; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95); }
+    /* Simple Weathered-Iron Exit Dialog */
+    #menu-panel-exit { position: relative; width: min(90vw, 430px); padding: 26px 28px 20px; border-radius: 3px; background: linear-gradient(180deg, #17191a 0%, #0d0f10 100%); border: 2px solid #594438; box-shadow: 0 26px 64px rgba(0, 0, 0, 0.94), inset 0 0 0 1px rgba(0, 0, 0, 0.85), inset 0 0 28px rgba(0, 0, 0, 0.65); text-align: center; gap: 14px; }
+    .exit-rivet { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #8a7364, #2c211b 75%); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); pointer-events: none; }
+    .exit-rivet.tl { top: 8px; left: 8px; }
+    .exit-rivet.tr { top: 8px; right: 8px; }
+    .exit-rivet.bl { bottom: 8px; left: 8px; }
+    .exit-rivet.br { bottom: 8px; right: 8px; }
+    .exit-title { margin: 0; font-family: Impact, 'Arial Narrow', 'Segoe UI', sans-serif; font-size: clamp(22px, 3vw, 29px); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #b53c2d; text-shadow: 0 3px 10px rgba(0, 0, 0, 0.92); line-height: 1.05; }
+    .exit-rule { width: 100%; height: 1px; background: linear-gradient(90deg, transparent 0%, rgba(164, 88, 62, 0.58) 18%, rgba(164, 88, 62, 0.58) 82%, transparent 100%); margin: -4px 0 2px; }
+    #menu-panel-exit .menu-panel-desc { text-align: center; font-size: 13.5px; color: #d6d0c7; line-height: 1.5; margin: 0 auto 4px; max-width: 340px; }
+    .exit-btn-list { display: flex; flex-direction: column; gap: 9px; width: 100%; }
+    .exit-btn { position: relative; width: 100%; padding: 10px 18px; border-radius: 2px; border: 1px solid #4c433e; background: linear-gradient(180deg, #252728 0%, #17191a 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 3px 10px rgba(0, 0, 0, 0.65); color: #d6d0c6; font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease; outline: none; }
+    .exit-btn::before { content: '▸'; position: absolute; left: 14px; font-size: 13px; color: #ff3c2e; text-shadow: 0 0 10px rgba(255, 52, 36, 0.9); opacity: 0; transition: opacity 0.12s ease; }
+    .exit-btn.active, .exit-btn:hover, .exit-btn:focus-visible { background: linear-gradient(180deg, rgba(114, 28, 22, 0.94) 0%, rgba(72, 16, 13, 0.97) 100%); border-color: #933c31; color: #fbf5ee; }
+    .exit-btn.active::before, .exit-btn:hover::before, .exit-btn:focus-visible::before { opacity: 1; }
+    .exit-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .exit-hints { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 4px; font-size: 12px; color: #a7a097; }
+    .exit-hints span { display: inline-flex; align-items: center; gap: 6px; }
     /* Full-Screen Options Screen (matching tampilan-options.webp) */
     #options-screen { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; justify-content: space-between; background: #040607; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.28s ease, visibility 0.28s ease; overflow: hidden; font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; -webkit-font-smoothing: antialiased; color: #dcd7ce; }
     #options-screen.visible { opacity: 1; visibility: visible; pointer-events: auto; }
@@ -325,47 +348,24 @@
         </div>
       </div>
 
-      <div id="menu-panel-credits" class="menu-panel" role="dialog" aria-modal="true" aria-label="Credits">
-        <div class="menu-panel-head">
-          <h3>Credits</h3>
-          <button type="button" class="menu-panel-close" data-panel-close title="Kembali (Esc)">✕</button>
-        </div>
-        <div class="credits-block">
-          <div class="credits-section">
-            <strong>Escape Nusakambangan — Vector Valley</strong>
-            Proyek Tugas Besar Praktikum Aljabar Linear (<code>25TI2103</code>)<br />
-            D4 Teknik Informatika · Jurusan Teknik Komputer &amp; Informatika<br />
-            Politeknik Negeri Bandung (JTK POLBAN)
-          </div>
-          <div class="credits-section">
-            <strong>Tim Pengembang (Kelas 2B-D4)</strong>
-            • Arya Nata Adidjaya (<code>251524039</code>)<br />
-            • Fatur Hanafi (<code>251524043</code>)
-          </div>
-          <div class="credits-section">
-            <strong>Kerangka Starter &amp; Modul Praktikum</strong>
-            Muhammad Rizqi Sholahuddin · Referensi: <em>Elementary Linear Algebra</em> (Howard Anton, Bab 3–5)
-          </div>
-          <div class="credits-section">
-            <strong>Teknologi</strong>
-            Rust + WebAssembly (WASM) · Axum + SQLite (Argon2id) · Aseprite · Procedural Web Audio API
-          </div>
-        </div>
-        <button class="menu-btn-ghost" type="button" data-panel-close>Kembali ke Menu Utama</button>
-      </div>
-
-      <div id="menu-panel-exit" class="menu-panel" role="dialog" aria-modal="true" aria-label="Keluar Permainan">
-        <div class="menu-panel-head">
-          <h3>Keluar dari Permainan</h3>
-          <button type="button" class="menu-panel-close" data-panel-close title="Kembali (Esc)">✕</button>
-        </div>
+      <div id="menu-panel-exit" class="menu-panel" role="dialog" aria-modal="true" aria-label="Keluar dari Permainan">
+        <span class="exit-rivet tl" aria-hidden="true"></span>
+        <span class="exit-rivet tr" aria-hidden="true"></span>
+        <span class="exit-rivet bl" aria-hidden="true"></span>
+        <span class="exit-rivet br" aria-hidden="true"></span>
+        <h3 class="exit-title">KELUAR DARI PERMAINAN</h3>
+        <div class="exit-rule" aria-hidden="true"></div>
         <p id="exit-panel-desc" class="menu-panel-desc">
-          Apakah Anda yakin ingin mengakhiri sesi permainan di Pulau Nusakambangan?
+          Yakin ingin keluar dari Escape Nusakambangan?
         </p>
-        <div id="exit-actions" class="btn-row" style="flex-direction:column;gap:8px;">
-          <button id="btn-exit-save-quit" class="menu-btn-primary" type="button" style="display:none;">💾 Simpan ke SQLite &amp; Akhiri Sesi</button>
-          <button id="btn-exit-quit" class="menu-btn-primary" type="button">Akhiri Sesi Permainan</button>
-          <button class="menu-btn-ghost" type="button" data-panel-close>Batal</button>
+        <div id="exit-actions" class="exit-btn-list">
+          <button id="btn-exit-save-quit" class="exit-btn" type="button" style="display:none;">Simpan &amp; Keluar</button>
+          <button id="btn-exit-quit" class="exit-btn active" type="button">Keluar Permainan</button>
+          <button id="btn-exit-cancel" class="exit-btn" type="button" data-panel-close>Batal</button>
+        </div>
+        <div class="exit-hints" aria-hidden="true">
+          <span><span class="opt-key green">↵</span> Konfirmasi</span>
+          <span><span class="opt-key red">Esc</span> Batal</span>
         </div>
       </div>
     </div>
@@ -406,6 +406,47 @@
         </button>
         <button id="opt-defaults-btn" class="opt-action-btn" type="button" title="Kembalikan Bawaan (R)">
           <span class="opt-key yellow">R</span> Restore Defaults
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <div id="credits-screen" role="dialog" aria-modal="true" aria-label="Credits Escape Nusakambangan">
+    <div class="options-bg" aria-hidden="true"></div>
+    <div class="options-scrim" aria-hidden="true"></div>
+
+    <div class="options-shell">
+      <header class="options-header">
+        <div class="options-eyebrow">ESCAPE NUSAKAMBANGAN</div>
+        <h2 class="options-title">CREDITS</h2>
+      </header>
+
+      <div class="credits-list">
+        <div class="credits-entry">
+          <div class="credits-role">Developed By</div>
+          <div class="credits-name">Arya Nata Adidjaya</div>
+          <div class="credits-name">Fatur Hanafi</div>
+        </div>
+
+        <div class="credits-entry">
+          <div class="credits-role">Course &amp; Institution</div>
+          <div class="credits-name">Praktikum Aljabar Linear · 25TI2103</div>
+          <div class="credits-sub">Kelas 2B · D4 Teknik Informatika — Politeknik Negeri Bandung</div>
+        </div>
+
+        <div class="credits-entry">
+          <div class="credits-role">Starter Framework</div>
+          <div class="credits-name">Muhammad Rizqi Sholahuddin</div>
+          <div class="credits-sub">Vector Valley · Elementary Linear Algebra</div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="options-footer">
+      <span class="options-version">v1.0.0</span>
+      <div class="options-actions">
+        <button id="credits-back-btn" class="opt-action-btn" type="button" title="Kembali ke Menu Utama (Esc)">
+          <span class="opt-key red">Esc</span> Back
         </button>
       </div>
     </footer>
@@ -1318,6 +1359,10 @@
     }
 
     window.addEventListener('keydown', (e) => {
+      if (CreditsScreenUI.isOpen()) {
+        if (CreditsScreenUI.handleKeydown(e)) return;
+        return;
+      }
       if (OptionsScreenUI.isOpen()) {
         if (OptionsScreenUI.handleKeydown(e)) return;
         return;
@@ -1506,11 +1551,14 @@
     const menuPanelNewConfirm = document.getElementById('menu-panel-newconfirm');
     const newConfirmUserEl = document.getElementById('newconfirm-user');
     const newGameConfirmBtn = document.getElementById('btn-newgame-confirm');
-    const menuPanelCredits = document.getElementById('menu-panel-credits');
     const menuPanelExit = document.getElementById('menu-panel-exit');
     const exitPanelDesc = document.getElementById('exit-panel-desc');
     const exitSaveQuitBtn = document.getElementById('btn-exit-save-quit');
     const exitQuitBtn = document.getElementById('btn-exit-quit');
+    const exitCancelBtn = document.getElementById('btn-exit-cancel');
+
+    const creditsScreenEl = document.getElementById('credits-screen');
+    const creditsBackBtn = document.getElementById('credits-back-btn');
 
     const optionsScreenEl = document.getElementById('options-screen');
     const optionsListCol = document.getElementById('options-list-col');
@@ -2072,6 +2120,30 @@
       };
     })();
 
+    const CreditsScreenUI = (() => {
+      function open() {
+        creditsScreenEl.classList.add('visible');
+      }
+      function close() {
+        creditsScreenEl.classList.remove('visible');
+      }
+      function handleKeydown(e) {
+        if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'Space' || e.code === 'Backspace') {
+          e.preventDefault();
+          close();
+          return true;
+        }
+        return false;
+      }
+      creditsBackBtn.addEventListener('click', () => close());
+      return {
+        isOpen() { return creditsScreenEl.classList.contains('visible'); },
+        open,
+        close,
+        handleKeydown,
+      };
+    })();
+
     const MainMenuUI = (() => {
       let selectedIdx = 0;
       let activePanel = null;
@@ -2080,7 +2152,6 @@
       const panels = {
         login: loginBox,
         newconfirm: menuPanelNewConfirm,
-        credits: menuPanelCredits,
         exit: menuPanelExit,
       };
 
@@ -2141,15 +2212,38 @@
         }
       }
 
+      let exitSelectedIdx = 0;
+
+      function getVisibleExitButtons() {
+        return [exitSaveQuitBtn, exitQuitBtn, exitCancelBtn].filter((b) => b.style.display !== 'none');
+      }
+
+      function setExitActiveIndex(idx) {
+        const visible = getVisibleExitButtons();
+        if (visible.length === 0) return;
+        exitSelectedIdx = (idx + visible.length) % visible.length;
+        [exitSaveQuitBtn, exitQuitBtn, exitCancelBtn].forEach((b) => b.classList.remove('active'));
+        visible[exitSelectedIdx].classList.add('active');
+      }
+
       function configureExitPanel() {
         const hasSession = Boolean(engine);
         exitSaveQuitBtn.style.display = hasSession ? '' : 'none';
         exitQuitBtn.style.display = '';
-        exitQuitBtn.textContent = hasSession ? 'Akhiri Sesi Tanpa Menyimpan' : 'Akhiri & Tutup Permainan';
+        exitCancelBtn.textContent = 'Batal';
+        exitQuitBtn.textContent = hasSession ? 'Keluar Tanpa Menyimpan' : 'Keluar Permainan';
         exitPanelDesc.textContent = hasSession
-          ? `Anda sedang bermain sebagai "${activeUsername}". Simpan progres ke SQLite sebelum mengakhiri sesi?`
-          : 'Apakah Anda yakin ingin keluar dari layar utama Escape Nusakambangan?';
+          ? `Sedang masuk sebagai "${activeUsername}". Simpan progres sebelum keluar?`
+          : 'Yakin ingin keluar dari Escape Nusakambangan?';
+        setExitActiveIndex(0);
       }
+
+      [exitSaveQuitBtn, exitQuitBtn, exitCancelBtn].forEach((btn) => {
+        btn.addEventListener('mouseenter', () => {
+          const idx = getVisibleExitButtons().indexOf(btn);
+          if (idx >= 0) setExitActiveIndex(idx);
+        });
+      });
 
       function setActiveIndex(idx) {
         selectedIdx = (idx + menuItems.length) % menuItems.length;
@@ -2187,6 +2281,7 @@
       function show(panelName = null, loginMode = 'continue') {
         mask = 0;
         OptionsScreenUI.close(true);
+        CreditsScreenUI.close();
         document.body.classList.add('in-menu');
         mainMenuEl.classList.remove('hidden');
         syncSessionChrome();
@@ -2194,6 +2289,9 @@
         if (panelName === 'options') {
           closePanel();
           OptionsScreenUI.open();
+        } else if (panelName === 'credits') {
+          closePanel();
+          CreditsScreenUI.open();
         } else if (panelName) {
           openPanel(panelName, loginMode);
         } else {
@@ -2204,6 +2302,7 @@
       function hide() {
         closePanel();
         OptionsScreenUI.close(true);
+        CreditsScreenUI.close();
         mainMenuEl.classList.add('hidden');
         document.body.classList.remove('in-menu');
         applyVisualAndGameplayPrefs(userPrefs, false);
@@ -2230,7 +2329,8 @@
           closePanel();
           OptionsScreenUI.open();
         } else if (action === 'credits') {
-          openPanel('credits');
+          closePanel();
+          CreditsScreenUI.open();
         } else if (action === 'exit') {
           openPanel('exit');
         }
@@ -2242,6 +2342,24 @@
             e.preventDefault();
             closePanel();
             return true;
+          }
+          if (activePanel === 'exit') {
+            if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+              e.preventDefault();
+              setExitActiveIndex(exitSelectedIdx - 1);
+              return true;
+            }
+            if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+              e.preventDefault();
+              setExitActiveIndex(exitSelectedIdx + 1);
+              return true;
+            }
+            if (e.code === 'Enter' || e.code === 'Space') {
+              e.preventDefault();
+              const visible = getVisibleExitButtons();
+              if (visible[exitSelectedIdx]) visible[exitSelectedIdx].click();
+              return true;
+            }
           }
           return false;
         }
@@ -2931,8 +3049,10 @@
       MainMenuUI.syncSessionChrome();
       exitSaveQuitBtn.style.display = 'none';
       exitQuitBtn.style.display = 'none';
+      exitCancelBtn.textContent = 'Kembali ke Menu Utama';
+      exitCancelBtn.classList.add('active');
       exitPanelDesc.textContent =
-        'Sesi permainan telah diakhiri dengan aman. Anda dapat menutup tab peramban ini atau klik Batal untuk kembali ke Menu Utama.';
+        'Sesi telah diakhiri. Anda dapat menutup tab peramban ini atau kembali ke Menu Utama.';
       try { window.close(); } catch {}
     }
 
